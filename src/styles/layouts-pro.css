@@ -1,0 +1,138 @@
+/* Premium top navigation for admin, chef, employe interfaces */
+
+.top-layout {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at 8% -10%, rgba(240, 91, 127, 0.1), transparent 60%),
+    radial-gradient(900px 420px at 92% 0%, rgba(242, 140, 75, 0.08), transparent 58%),
+    #ffffff;
+}
+
+.top-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 92px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e5e5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 40px;
+  z-index: 1000;
+  backdrop-filter: none;
+}
+
+.top-navbar-left {
+  display: flex;
+  align-items: center;
+}
+
+.top-navbar-logo {
+  height: 74px;
+  width: auto;
+  display: block;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.top-navbar-menu {
+  display: flex;
+  align-items: center;
+}
+
+.top-navbar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+
+.top-navbar-link {
+  text-decoration: none;
+  color: #6b7280;
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+  transition: color 0.2s ease;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  position: relative;
+}
+
+.top-navbar-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 2px;
+  background: #111111;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.top-navbar-link:hover,
+.top-navbar-link.active {
+  color: #111111;
+}
+
+.top-navbar-link:hover::after,
+.top-navbar-link.active::after {
+  transform: scaleX(1);
+}
+
+.top-navbar-button {
+  color: #4b5563;
+}
+
+.top-layout-content {
+  padding-top: 118px;
+  padding-left: 36px;
+  padding-right: 36px;
+  padding-bottom: 28px;
+}
+
+@media (max-width: 1200px) {
+  .top-navbar {
+    padding: 0 24px;
+  }
+
+  .top-navbar-list {
+    gap: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .top-navbar {
+    height: 84px;
+    padding: 0 16px;
+  }
+
+  .top-navbar-logo {
+    height: 66px;
+  }
+
+  .top-navbar-menu {
+    overflow-x: auto;
+    max-width: 60vw;
+    scrollbar-width: thin;
+  }
+
+  .top-navbar-list {
+    gap: 16px;
+    white-space: nowrap;
+  }
+
+  .top-layout-content {
+    padding-top: 104px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
