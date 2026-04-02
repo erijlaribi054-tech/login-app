@@ -1,44 +1,24 @@
-# Maven
-target/
-pom.xml.tag
-pom.xml.releaseBackup
-pom.xml.versionsBackup
-pom.xml.next
-release.properties
-dependency-reduced-pom.xml
-buildNumber.properties
-.mvn/timing.properties
-.mvn/wrapper/maven-wrapper.jar
-
-# Node
-node_modules/
-npm-debug.log
-yarn-error.log
-
-# IDE
-.idea/
-*.iml
-*.ipr
-*.iws
-.vscode/
-.settings/
-.project
-.classpath
-*.class
-
-# OS
-.DS_Store
-Thumbs.db
-
 # Logs
+logs
 *.log
-logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Back hounaida
-back hounaida/target/
-back hounaida/*.log
-back hounaida/backend-*.log
+node_modules
+dist
+dist-ssr
+*.local
 
-# Packages
-*.zip
-*.jar
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

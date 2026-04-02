@@ -1,5 +1,8 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
+import CssBaseline from '@mui/material/CssBaseline';
+import blueTheme from './theme';
 
 // Components
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -20,6 +23,7 @@ import { NouvelleDemandeTeletravail } from './pages/employe/NouvelleDemandeTelet
 import { MesDemandes } from './pages/employe/MesDemandes';
 import { MesSoldes } from './pages/employe/MesSoldes';
 import { MonProfil } from './pages/employe/MonProfil';
+import MonPlanning from './pages/employe/MonPlanning';
 
 // Pages Chef
 import { DashboardChef } from './pages/chef/DashboardChef';
@@ -39,8 +43,10 @@ import { Statistiques } from './pages/admin/Statistiques';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <ThemeProvider theme={blueTheme}>
+      <CssBaseline />
+      <BrowserRouter>
+        <Routes>
         {/* Page de connexion - accessible sans authentification */}
         <Route path="/login" element={<Login />} />
         
@@ -63,6 +69,7 @@ function App() {
           <Route path="mes-demandes" element={<MesDemandes />} />
           <Route path="mes-soldes" element={<MesSoldes />} />
           <Route path="mon-profil" element={<MonProfil />} />
+          <Route path="mon-planning" element={<MonPlanning />} />
         </Route>
         
         {/* Routes Chef de Projet - accessibles uniquement aux CHEF */}
@@ -106,6 +113,7 @@ function App() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

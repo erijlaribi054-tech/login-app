@@ -2,7 +2,7 @@ package com.example.demo.services;
 
 import com.example.demo.Entity.User;
 import com.example.demo.Repositories.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class UserService {
 
-    private final UserRepository userRepository;
+    @Autowired
+    private UserRepository userRepository;
 
     // Récupérer tous les utilisateurs
     public List<User> getAllUsers() {
@@ -26,104 +26,68 @@ public class UserService {
         return userRepository.findById(id);
     }
 
-    // Récupérer un utilisateur par email
-    public Optional<User> getUserByEmail(String email) {
-        return userRepository.findByEmail(email);
+    // Récupérer les utilisateurs d'une équipe spécifique
+    public List<User> getUsersByEquipe(String equipeName) {
+        return userRepository.findByEquipe(equipeName);
     }
 
-    // Récupérer un utilisateur par email avec authentification et roles (eager loading)
-    public Optional<User> getUserByEmailWithAuthAndRoles(String email) {
-        return userRepository.findByEmailWithRoles(email);
+    // Récupérer les utilisateurs par rôle (optionnel)
+    public List<User> getUsersByRole(String roleName) {
+        return userRepository.findByRoleNom(roleName);
     }
 
     // Créer un nouvel utilisateur
     public User createUser(User user) {
-        // Vérifier si l'email existe déjà
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new RuntimeException("Email already exists: " + user.getEmail());
-        }
         return userRepository.save(user);
     }
 
-    // Mettre à jour un utilisateur
+    // Mettre à jour un utilisateur existant
     public User updateUser(Long id, User userDetails) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Mise à jour des champs
         user.setNom(userDetails.getNom());
         user.setPrenom(userDetails.getPrenom());
         user.setEmail(userDetails.getEmail());
-        user.setTelephone(userDetails.getTelephone());
+        user.setMotDePasse(userDetails.getMotDePasse());
+        user.setRole(userDetails.getRole());
         user.setEquipe(userDetails.getEquipe());
-        user.setAdresse(userDetails.getAdresse());
-        user.setDateNaissance(userDetails.getDateNaissance());
-        user.setActif(userDetails.getActif());
 
-        // Ne pas mettre à jour motDePasse ici (utiliser une méthode dédiée)
-        // Ne pas mettre à jour authentification ici
-
-        return userRepository.save(user);
-    }
-
-    // Mettre à jour le mot de passe
-    public User updatePassword(Long id, String newPassword) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-
-        user.setMotDePasse(newPassword);
-        return userRepository.save(user);
-    }
-
-    // Activer/Désactiver un utilisateur
-    public User setUserActive(Long id, boolean active) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-
-        user.setActif(active);
         return userRepository.save(user);
     }
 
     // Supprimer un utilisateur
     public void deleteUser(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-
+                .orElseThrow(() -> new RuntimeException("User not found"));
         userRepository.delete(user);
     }
 
-    // Authentifier un utilisateur
-    public Optional<User> authenticateUser(String email, String password) {
-        Optional<User> userOpt = userRepository.findByEmail(email);
-
-        if (userOpt.isPresent() && userOpt.get().getMotDePasse().equals(password)) {
-            return userOpt;
-        }
-        return Optional.empty();
+    // Trouver un utilisateur par email
+    public Optional<User> getUserByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
-    // Rechercher des utilisateurs par nom
-    public List<User> searchUsersByName(String nom) {
-        return userRepository.findByNomContainingIgnoreCase(nom);
+    // Trouver un utilisateur par email avec auth et roles (pour login)
+    public Optional<User> getUserByEmailWithAuthAndRoles(String email) {
+        return userRepository.findByEmailWithAuthAndRoles(email);
     }
 
-    // Récupérer tous les utilisateurs actifs
-    public List<User> getAllActiveUsers() {
-        return userRepository.findByActifTrue();
+    // Mettre à jour le mot de passe
+    public void updatePassword(Long userId, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        user.setMotDePasse(newPassword);
+        userRepository.save(user);
     }
 
-    // Compter le nombre d'utilisateurs
+    // Compter tous les utilisateurs
     public long countUsers() {
         return userRepository.count();
     }
 
-    // Compter le nombre d'utilisateurs par rôle
+    // Compter les utilisateurs par rôle
     public long countUsersByRole(String roleName) {
-        return userRepository.countByRole(roleName);
-    }
-
-    // Récupérer les utilisateurs par équipe
-    public List<User> getUsersByEquipe(String equipe) {
-        return userRepository.findByEquipe(equipe);
+        return userRepository.findByRoleNom(roleName).size();
     }
 }

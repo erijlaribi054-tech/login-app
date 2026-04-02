@@ -158,21 +158,25 @@ export const DemandesAValider = () => {
       const isConge = selectedDemande.type === 'CONGE';
       const service = isConge ? {
         approve: (id, comm) => chefService.approveConge(id, comm),
-        reject: (id, comm) => chefService.rejectConge(id, comm)
+        reject: (id, comm) => chefService.rejectConge(id, comm),
+        cancel: (id) => chefService.cancelConge(id)
       } : {
         approve: (id, comm) => chefService.approveTeletravail(id, comm),
-        reject: (id, comm) => chefService.rejectTeletravail(id, comm)
+        reject: (id, comm) => chefService.rejectTeletravail(id, comm),
+        cancel: (id) => chefService.cancelTeletravail(id)
       };
       
       if (actionType === 'valider') {
         await service.approve(selectedDemande.id, commentaire || 'Validée');
-      } else {
+      } else if (actionType === 'refuser') {
         if (!commentaire || commentaire.trim() === '') {
           setError('Veuillez fournir un motif de refus');
           setProcessing(false);
           return;
         }
         await service.reject(selectedDemande.id, commentaire);
+      } else if (actionType === 'annuler') {
+        await service.cancel(selectedDemande.id);
       }
       
       // Refresh the list

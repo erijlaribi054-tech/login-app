@@ -1,8 +1,9 @@
-﻿package com.example.demo.Entity;
+package com.example.demo.Entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reservations")
@@ -12,123 +13,48 @@ public class Reservation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "salle_id", nullable = false)
-    private Long salleId;
+    @Column(name = "room_name", nullable = false)
+    private String roomName;
 
-    @Column(name = "salle_nom")
-    private String salleNom;
+    @Column(name = "meeting_date", nullable = false)
+    private LocalDate meetingDate;
 
-    @Column(name = "demandeur_id", nullable = false)
-    private Long demandeurId;
+    @Column(name = "start_time", nullable = false)
+    private LocalTime startTime;
 
-    @Column(name = "demandeur_nom")
-    private String demandeurNom;
+    @Column(name = "end_time", nullable = false)
+    private LocalTime endTime;
 
-    @Column(name = "demandeur_role")
-    private String demandeurRole;
+    private String reason;
 
-    @Column(name = "date_demande", nullable = false)
-    private LocalDate dateDemande;
+    @ManyToOne
+    @JoinColumn(name = "created_by")
+    private User createdBy;
 
-    @Column(name = "heure_debut", nullable = false)
-    private LocalTime heureDebut;
+    @Column(name = "created_at")
+    private LocalDateTime createdAt = LocalDateTime.now();
 
-    @Column(name = "heure_fin", nullable = false)
-    private LocalTime heureFin;
+    // Getters & Setters
 
-    @Column(name = "motif")
-    private String motif;
+    public Long getId() { return id; }
 
-    @Column(name = "statut")
-    private String statut = "EN_ATTENTE";
+    public String getRoomName() { return roomName; }
+    public void setRoomName(String roomName) { this.roomName = roomName; }
 
-    // Getters and Setters
+    public LocalDate getMeetingDate() { return meetingDate; }
+    public void setMeetingDate(LocalDate meetingDate) { this.meetingDate = meetingDate; }
 
-    public Long getId() {
-        return id;
-    }
+    public LocalTime getStartTime() { return startTime; }
+    public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public LocalTime getEndTime() { return endTime; }
+    public void setEndTime(LocalTime endTime) { this.endTime = endTime; }
 
-    public Long getSalleId() {
-        return salleId;
-    }
+    public String getReason() { return reason; }
+    public void setReason(String reason) { this.reason = reason; }
 
-    public void setSalleId(Long salleId) {
-        this.salleId = salleId;
-    }
+    public User getCreatedBy() { return createdBy; }
+    public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
 
-    public String getSalleNom() {
-        return salleNom;
-    }
-
-    public void setSalleNom(String salleNom) {
-        this.salleNom = salleNom;
-    }
-
-    public Long getDemandeurId() {
-        return demandeurId;
-    }
-
-    public void setDemandeurId(Long demandeurId) {
-        this.demandeurId = demandeurId;
-    }
-
-    public String getDemandeurNom() {
-        return demandeurNom;
-    }
-
-    public void setDemandeurNom(String demandeurNom) {
-        this.demandeurNom = demandeurNom;
-    }
-
-    public String getDemandeurRole() {
-        return demandeurRole;
-    }
-
-    public void setDemandeurRole(String demandeurRole) {
-        this.demandeurRole = demandeurRole;
-    }
-
-    public LocalDate getDateDemande() {
-        return dateDemande;
-    }
-
-    public void setDateDemande(LocalDate dateDemande) {
-        this.dateDemande = dateDemande;
-    }
-
-    public LocalTime getHeureDebut() {
-        return heureDebut;
-    }
-
-    public void setHeureDebut(LocalTime heureDebut) {
-        this.heureDebut = heureDebut;
-    }
-
-    public LocalTime getHeureFin() {
-        return heureFin;
-    }
-
-    public void setHeureFin(LocalTime heureFin) {
-        this.heureFin = heureFin;
-    }
-
-    public String getMotif() {
-        return motif;
-    }
-
-    public void setMotif(String motif) {
-        this.motif = motif;
-    }
-
-    public String getStatut() {
-        return statut;
-    }
-
-    public void setStatut(String statut) {
-        this.statut = statut;
-    }
+    public LocalDateTime getCreatedAt() { return createdAt; }
 }

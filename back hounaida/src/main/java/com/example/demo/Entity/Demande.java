@@ -38,22 +38,6 @@ public abstract class Demande {
         @Column(name = "type_demande", nullable = false)
         private String typeDemande;
 
-        // Nouveaux champs ajoutés
-        @Column(name = "raison")
-        private String raison;
-
-        @Column(name = "est_demi_journee")
-        private Boolean estDemiJournee = false;
-
-        @Column(name = "heure_debut")
-        private String heureDebut;
-
-        @Column(name = "heure_fin")
-        private String heureFin;
-
-        @Column(name = "certificat_path")
-        private String certificatPath;
-
         @PrePersist
         protected void onCreate() {
                 dateCreation = LocalDate.now();
@@ -147,45 +131,5 @@ public abstract class Demande {
 
         public void setTypeDemande(String typeDemande) {
                 this.typeDemande = typeDemande;
-        }
-
-        public String getRaison() {
-                return raison;
-        }
-
-        public void setRaison(String raison) {
-                this.raison = raison;
-        }
-
-        public Boolean getEstDemiJournee() {
-                return estDemiJournee;
-        }
-
-        public void setEstDemiJournee(Boolean estDemiJournee) {
-                this.estDemiJournee = estDemiJournee;
-        }
-
-        public String getHeureDebut() {
-                return heureDebut;
-        }
-
-        public void setHeureDebut(String heureDebut) {
-                this.heureDebut = heureDebut;
-        }
-
-        public String getHeureFin() {
-                return heureFin;
-        }
-
-        public void setHeureFin(String heureFin) {
-                this.heureFin = heureFin;
-        }
-
-        public String getCertificatPath() {
-                return certificatPath;
-        }
-
-        public void setCertificatPath(String certificatPath) {
-                this.certificatPath = certificatPath;
         }
 }

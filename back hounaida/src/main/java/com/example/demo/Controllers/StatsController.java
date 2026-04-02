@@ -1,5 +1,7 @@
 package com.example.demo.Controllers;
 
+import com.example.demo.Entity.DemandeConge;
+import com.example.demo.Entity.DemandeTeletravail;
 import com.example.demo.Entity.User;
 import com.example.demo.Enum.StatutDemande;
 import com.example.demo.services.UserService;
@@ -14,10 +16,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -43,6 +47,81 @@ public class StatsController {
         stats.put("equipes", equipeService.countEquipes());
         stats.put("salles", salleService.countSalles());
         return ResponseEntity.ok(stats);
+    }
+
+    /**
+     * Dashboard employe.
+     * Les quotas (totaux) sont attribues aleatoirement mais de facon stable
+     * pour chaque employe (basee sur son id), tandis que les jours utilises
+     * sont calcules depuis ses demandes.
+     */
+    @GetMapping("/employe/{userId}/dashboard")
+    public ResponseEntity<?> getEmployeDashboardStats(@PathVariable Long userId) {
+        User user = userService.getUserById(userId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        int currentYear = LocalDate.now().getYear();
+
+        List<DemandeConge> demandesConge = demandeCongeService.findDemandesCongeByUser(userId);
+        long congesPris = sumCongeDays(demandesConge, currentYear, StatutDemande.VALIDEE, false);
+        long congesPrevus = sumCongeDays(demandesConge, currentYear, StatutDemande.En_ATTENTE, false);
+        long rttPris = sumCongeDays(demandesConge, currentYear, StatutDemande.VALIDEE, true);
+        long rttPrevus = sumCongeDays(demandesConge, currentYear, StatutDemande.En_ATTENTE, true);
+
+        List<DemandeTeletravail> demandesTeletravail = demandeTeletravailService.findDemandesTeletravailByUser(userId);
+        long teletravailEffectue = sumTeletravailDays(demandesTeletravail, currentYear, StatutDemande.VALIDEE);
+        long teletravailPrevu = sumTeletravailDays(demandesTeletravail, currentYear, StatutDemande.En_ATTENTE);
+
+        long congesTotal = ensureQuota(
+                randomQuota(userId, currentYear, 22, 30, 1),
+                congesPris,
+                userId,
+                currentYear,
+                11
+        );
+        long rttTotal = ensureQuota(
+                randomQuota(userId, currentYear, 6, 12, 2),
+                rttPris,
+                userId,
+                currentYear,
+                12
+        );
+        long teletravailTotal = ensureQuota(
+                randomQuota(userId, currentYear, 15, 25, 3),
+                teletravailEffectue,
+                userId,
+                currentYear,
+                13
+        );
+
+        Map<String, Object> conges = new HashMap<>();
+        conges.put("disponible", Math.max(0, congesTotal - congesPris));
+        conges.put("pris", congesPris);
+        conges.put("prevus", congesPrevus);
+        conges.put("total", congesTotal);
+
+        Map<String, Object> rtt = new HashMap<>();
+        rtt.put("disponible", Math.max(0, rttTotal - rttPris));
+        rtt.put("pris", rttPris);
+        rtt.put("prevus", rttPrevus);
+        rtt.put("total", rttTotal);
+
+        Map<String, Object> teletravail = new HashMap<>();
+        teletravail.put("disponible", Math.max(0, teletravailTotal - teletravailEffectue));
+        teletravail.put("effectue", teletravailEffectue);
+        teletravail.put("prevus", teletravailPrevu);
+        teletravail.put("total", teletravailTotal);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("userId", userId);
+        payload.put("year", currentYear);
+        payload.put("conges", conges);
+        payload.put("rtt", rtt);
+        payload.put("teletravail", teletravail);
+
+        return ResponseEntity.ok(payload);
     }
 
     // Get stats for a specific chef's team
@@ -274,5 +353,44 @@ public class StatsController {
             .map(this::toUserMap)
             .collect(Collectors.toList());
         return ResponseEntity.ok(employees);
+    }
+
+    private long sumCongeDays(List<DemandeConge> demandes, int year, StatutDemande statut, boolean onlyRtt) {
+        return demandes.stream()
+                .filter(d -> d.getDateDebut() != null && d.getDateDebut().getYear() == year)
+                .filter(d -> d.getStatut() == statut)
+                .filter(d -> {
+                    String code = d.getTypeConge() != null ? d.getTypeConge().getCode() : null;
+                    boolean isRtt = "RTT".equalsIgnoreCase(code);
+                    return onlyRtt == isRtt;
+                })
+                .mapToLong(d -> safeDuration(d.getDateDebut(), d.getDateFin()))
+                .sum();
+    }
+
+    private long sumTeletravailDays(List<DemandeTeletravail> demandes, int year, StatutDemande statut) {
+        return demandes.stream()
+                .filter(d -> d.getDateDebut() != null && d.getDateDebut().getYear() == year)
+                .filter(d -> d.getStatut() == statut)
+                .mapToLong(d -> safeDuration(d.getDateDebut(), d.getDateFin()))
+                .sum();
+    }
+
+    private long safeDuration(LocalDate start, LocalDate end) {
+        if (start == null || end == null || end.isBefore(start)) {
+            return 0;
+        }
+        return ChronoUnit.DAYS.between(start, end) + 1;
+    }
+
+    private long randomQuota(Long userId, int year, int min, int max, int salt) {
+        Random random = new Random((userId * 1_000_003L) + (year * 97L) + (salt * 53L));
+        return min + random.nextInt((max - min) + 1);
+    }
+
+    private long ensureQuota(long baseQuota, long usedDays, Long userId, int year, int salt) {
+        Random random = new Random((userId * 2_000_033L) + (year * 193L) + (salt * 71L));
+        long safetyMargin = 1 + random.nextInt(4);
+        return Math.max(baseQuota, usedDays + safetyMargin);
     }
 }

@@ -1,76 +1,109 @@
 package com.example.demo.Entity;
 
+import com.example.demo.Enum.TypeJour;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.YearMonth;
 
+/**
+ * Entité représentant le planning mensuel d'un employé
+ */
 @Entity
-@Table(name = "plannings_mensuels")
+@Table(name = "planning_mensuel")
 public class PlanningMensuel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    @Column(name = "equipe", nullable = false)
+    private String equipe;
 
     @Column(name = "annee", nullable = false)
-    private int annee;
+    private Integer annee;
 
     @Column(name = "mois", nullable = false)
-    private int mois;
+    private Integer mois;
 
-    // Jours de télétravail (0 = dimanche, 1 = lundi, etc.)
-    // Stockés sous forme de chaîne: "LUNDI,MERCREDI" par exemple
-    @Column(name = "jours_teletravail", nullable = false)
-    private String joursTeletravail;
+    @Column(name = "jour", nullable = false)
+    private Integer jour;
 
-    @Column(name = "date_creation")
-    private LocalDateTime dateCreation = LocalDateTime.now();
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type_jour", nullable = false)
+    private TypeJour typeJour;
 
-    @Column(name = "est_actif")
-    private boolean estActif = true;
+    @Column(name = "date_jour", nullable = false)
+    private LocalDate dateJour;
 
-    // Constructeurs
+    // Constructeur par défaut
     public PlanningMensuel() {}
 
-    public PlanningMensuel(User user, int annee, int mois, String joursTeletravail) {
-        this.user = user;
-        this.annee = annee;
-        this.mois = mois;
-        this.joursTeletravail = joursTeletravail;
-    }
-
-    // Méthode pour vérifier si un jour est télétravail
-    public boolean isTeletravail(LocalDate date) {
-        if (date.getYear() != annee || date.getMonthValue() != mois) {
-            return false;
-        }
-        String jourSemaine = date.getDayOfWeek().name();
-        return joursTeletravail.contains(jourSemaine);
-    }
-
     // Getters et Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getId() {
+        return id;
+    }
 
-    public User getUser() { return user; }
-    public void setUser(User user) { this.user = user; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public int getAnnee() { return annee; }
-    public void setAnnee(int annee) { this.annee = annee; }
+    public Long getUserId() {
+        return userId;
+    }
 
-    public int getMois() { return mois; }
-    public void setMois(int mois) { this.mois = mois; }
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
 
-    public String getJoursTeletravail() { return joursTeletravail; }
-    public void setJoursTeletravail(String joursTeletravail) { this.joursTeletravail = joursTeletravail; }
+    public String getEquipe() {
+        return equipe;
+    }
 
-    public LocalDateTime getDateCreation() { return dateCreation; }
-    public void setDateCreation(LocalDateTime dateCreation) { this.dateCreation = dateCreation; }
+    public void setEquipe(String equipe) {
+        this.equipe = equipe;
+    }
 
-    public boolean isEstActif() { return estActif; }
-    public void setEstActif(boolean estActif) { this.estActif = estActif; }
+    public Integer getAnnee() {
+        return annee;
+    }
+
+    public void setAnnee(Integer annee) {
+        this.annee = annee;
+    }
+
+    public Integer getMois() {
+        return mois;
+    }
+
+    public void setMois(Integer mois) {
+        this.mois = mois;
+    }
+
+    public Integer getJour() {
+        return jour;
+    }
+
+    public void setJour(Integer jour) {
+        this.jour = jour;
+    }
+
+    public TypeJour getTypeJour() {
+        return typeJour;
+    }
+
+    public void setTypeJour(TypeJour typeJour) {
+        this.typeJour = typeJour;
+    }
+
+    public LocalDate getDateJour() {
+        return dateJour;
+    }
+
+    public void setDateJour(LocalDate dateJour) {
+        this.dateJour = dateJour;
+    }
 }

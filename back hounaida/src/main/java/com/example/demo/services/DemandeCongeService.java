@@ -12,7 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -53,8 +55,8 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
             throw new RuntimeException("Requested days exceed maximum allowed");
         }
 
-        if (checkOverlappingDemandes(userId, demande.getDateDebut(), demande.getDateFin())) {
-            throw new RuntimeException("Overlapping leave request detected");
+        if (hasOverlappingLeaveRequest(userId, demande.getDateDebut(), demande.getDateFin(), null)) {
+            throw new RuntimeException("Demande de congé chevauchante détectée");
         }
 
         demande.setUser(user);
@@ -76,9 +78,20 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
             throw new RuntimeException("Cannot modify a request that is not pending");
         }
 
-        if (checkOverlappingDemandes(demande.getUser().getId(),
-                demandeDetails.getDateDebut(), demandeDetails.getDateFin())) {
-            throw new RuntimeException("Overlapping leave request detected");
+        if (demandeDetails.getDateDebut() == null || demandeDetails.getDateFin() == null) {
+            throw new RuntimeException("Les dates de debut et de fin sont obligatoires");
+        }
+
+        if (demandeDetails.getDateFin().isBefore(demandeDetails.getDateDebut())) {
+            throw new RuntimeException("La date de fin doit etre superieure ou egale a la date de debut");
+        }
+
+        if (hasOverlappingLeaveRequest(
+                demande.getUser().getId(),
+                demandeDetails.getDateDebut(),
+                demandeDetails.getDateFin(),
+                demande.getId())) {
+            throw new RuntimeException("Demande de congé chevauchante détectée");
         }
 
         demande.setDateDebut(demandeDetails.getDateDebut());
@@ -154,11 +167,58 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
         return demandeCongeRepository.getStatisticsByTypeConge();
     }
 
+    public List<DemandeConge> getDemandesByYearAndMonth(int year, int month) {
+        return demandeCongeRepository.findByMonthAndYear(month, year);
+    }
+
+    public List<DemandeConge> getCurrentValidatedDemands() {
+        LocalDate today = LocalDate.now();
+        return demandeCongeRepository.findByStatut(StatutDemande.VALIDEE).stream()
+                .filter(d -> d.getDateFin() != null && !d.getDateFin().isBefore(today))
+                .collect(Collectors.toList());
+    }
+
+    public List<DemandeConge> getPastValidatedDemands() {
+        LocalDate today = LocalDate.now();
+        return demandeCongeRepository.findByStatut(StatutDemande.VALIDEE).stream()
+                .filter(d -> d.getDateFin() != null && d.getDateFin().isBefore(today))
+                .collect(Collectors.toList());
+    }
+
+    public List<DemandeConge> searchByCommentaire(String keyword) {
+        String normalized = keyword == null ? "" : keyword.toLowerCase();
+        return demandeCongeRepository.findAll().stream()
+                .filter(d -> d.getCommentaire() != null && d.getCommentaire().toLowerCase().contains(normalized))
+                .collect(Collectors.toList());
+    }
+
     public List<DemandeConge> getAllDemandesConge() {
         return demandeCongeRepository.findAll();
     }
 
     public Optional<DemandeConge> getDemandeCongeById(Long id) {
         return demandeCongeRepository.findById(id);
+    }
+
+    @Override
+    public List<Object[]> countDemandesByStatus() {
+        Map<StatutDemande, Long> counts = demandeCongeRepository.findAll().stream()
+                .collect(Collectors.groupingBy(DemandeConge::getStatut, Collectors.counting()));
+        return counts.entrySet().stream()
+                .map(e -> new Object[]{e.getKey(), e.getValue()})
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public long countByUserId(Long userId) {
+        return demandeCongeRepository.findByUserId(userId).size();
+    }
+
+    private boolean hasOverlappingLeaveRequest(Long userId, LocalDate start, LocalDate end, Long excludedDemandeId) {
+        return demandeCongeRepository.findByUserId(userId).stream()
+                .filter(d -> excludedDemandeId == null || !excludedDemandeId.equals(d.getId()))
+                .filter(d -> d.getDateDebut() != null && d.getDateFin() != null)
+                .filter(d -> d.getStatut() != StatutDemande.REFUSEE && d.getStatut() != StatutDemande.ANNULEE)
+                .anyMatch(existing -> !(existing.getDateFin().isBefore(start) || existing.getDateDebut().isAfter(end)));
     }
 }

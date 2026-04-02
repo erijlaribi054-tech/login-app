@@ -35,227 +35,176 @@ export const DashboardAdmin = () => {
   };
 
   const statsData = [
-    { title: 'Utilisateurs', value: stats.utilisateurs, path: '/admin/gestion-utilisateurs', description: 'Comptes actifs', color: '#f05b7f' },
-    { title: 'Chefs de projet', value: stats.chefs, path: '/admin/gestion-chefs', description: 'Chefs d\'équipes', color: '#f28c4b' },
-    { title: 'Équipes', value: stats.equipes, path: '/admin/gestion-equipes', description: 'Équipes actives', color: '#1f2a44' },
-    { title: 'Salles', value: stats.salles, path: '/admin/gestion-salles', description: 'Salles disponibles', color: '#f05b7f' },
+    { 
+      title: 'Utilisateurs', 
+      value: stats.utilisateurs, 
+      path: '/admin/gestion-utilisateurs', 
+      description: 'Comptes actifs', 
+      color: 'var(--rose-500)',
+      icon: (
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      )
+    },
+    { 
+      title: 'Chefs de projet', 
+      value: stats.chefs, 
+      path: '/admin/gestion-chefs', 
+      description: "Chefs d'équipes", 
+      color: 'var(--rose-600)',
+      icon: (
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+      )
+    },
+    { 
+      title: 'Équipes', 
+      value: stats.equipes, 
+      path: '/admin/gestion-equipes', 
+      description: 'Équipes actives', 
+      color: 'var(--rose-700)',
+      icon: (
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+        </svg>
+      )
+    },
+    { 
+      title: 'Salles', 
+      value: stats.salles, 
+      path: '/admin/gestion-salles', 
+      description: 'Salles disponibles', 
+      color: 'var(--rose-400)',
+      icon: (
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+        </svg>
+      )
+    },
   ];
 
   const quickLinks = [
-    { title: 'Gestion utilisateurs', description: 'Gérer les comptes utilisateurs', path: '/admin/gestion-utilisateurs', color: '#f05b7f' },
-    { title: 'Gestion chefs', description: 'Gérer les chefs de projet', path: '/admin/gestion-chefs', color: '#f28c4b' },
-    { title: 'Gestion équipes', description: 'Gérer les équipes', path: '/admin/gestion-equipes', color: '#1f2a44' },
-    { title: 'Gestion salles', description: 'Gérer les salles de réunion', path: '/admin/gestion-salles', color: '#f05b7f' },
-    { title: 'Notifications', description: 'Envoyer des notifications', path: '/admin/notifications', color: '#f28c4b' },
-    { title: 'Statistiques', description: 'Voir les statistiques', path: '/admin/statistiques', color: '#1f2a44' },
+    { title: 'Gestion utilisateurs', description: 'Gérer les comptes utilisateurs', path: '/admin/gestion-utilisateurs', color: 'var(--rose-500)' },
+    { title: 'Gestion chefs', description: 'Gérer les chefs de projet', path: '/admin/gestion-chefs', color: 'var(--rose-600)' },
+    { title: 'Gestion équipes', description: 'Gérer les équipes', path: '/admin/gestion-equipes', color: 'var(--rose-700)' },
+    { title: 'Gestion salles', description: 'Gérer les salles de réunion', path: '/admin/gestion-salles', color: 'var(--rose-400)' },
+    { title: 'Notifications', description: 'Envoyer des notifications', path: '/admin/notifications', color: 'var(--rose-500)' },
+    { title: 'Statistiques', description: 'Voir les statistiques', path: '/admin/statistiques', color: 'var(--rose-600)' },
   ];
 
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div className="loading-container">
+          <div className="loading-spinner"></div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="dashboard-page">
-      <div className="page-header fade-in">
-        <h1>Dashboard Administrateur</h1>
+    <div className="page-container">
+      {/* Header */}
+      <div className="page-header anime-apparition-bas">
+        <h1>Tableau de bord Administrateur</h1>
         <p className="subtitle">Bienvenue dans le panneau d'administration</p>
       </div>
 
       {error && (
-        <div className="alert alert-danger" style={{ marginBottom: '1rem', padding: '1rem', background: '#fee2e2', borderRadius: '8px', color: '#dc2626' }}>
+        <div className="alert alert-danger" style={{ marginBottom: '1.5rem', maxWidth: '800px', margin: '0 auto 1.5rem' }}>
           {error}
         </div>
       )}
 
-      {/* Stats Cards - Horizontal */}
-      <div className="stats-section fade-in">
-        <h2>Aperçu</h2>
-        <div className="stats-horizontal">
-          {loading ? (
-            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '2rem' }}>
-              Chargement des statistiques...
+      {/* Stats Cards */}
+      <div className="stats-grid anime-apparition-bas delai-1">
+        {statsData.map((stat, index) => (
+          <Link 
+            to={stat.path} 
+            key={index} 
+            className="stat-card" 
+            style={{ '--stat-accent': stat.color }}
+          >
+            <div className="stat-icon" style={{ background: 'var(--rose-100)', color: stat.color }}>
+              {stat.icon}
             </div>
-          ) : (
-            statsData.map((stat, index) => (
-              <Link to={stat.path} key={index} className="card stat-card" style={{ '--stat-color': stat.color }}>
-                <div className="stat-content">
-                  <div className="stat-value" style={{ color: stat.color }}>{stat.value}</div>
-                  <div className="stat-title">{stat.title}</div>
-                  <div className="stat-description">{stat.description}</div>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* Quick Links - Horizontal */}
-      <div className="links-section fade-in">
-        <h2>Gestion rapide</h2>
-        <div className="quick-links-horizontal">
-          {quickLinks.map((link, index) => (
-            <Link to={link.path} key={index} className="card quick-link-card" style={{ '--link-color': link.color }}>
-              <div className="quick-link-content">
-                <div className="quick-link-title" style={{ color: link.color }}>{link.title}</div>
-                <div className="quick-link-description">{link.description}</div>
+            <div>
+              <div className="stat-value" style={{ color: stat.color }}>{stat.value}</div>
+              <div className="stat-label">{stat.title}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
+                {stat.description}
               </div>
-            </Link>
-          ))}
-        </div>
+            </div>
+          </Link>
+        ))}
       </div>
 
+      {/* Quick Links */}
+      <h2 className="section-title anime-apparition-bas delai-2" style={{ marginTop: '2.5rem', marginBottom: '1rem' }}>
+        Gestion rapide
+      </h2>
+      <div className="actions-grid anime-apparition-bas delai-2">
+        {quickLinks.map((link, index) => (
+          <Link 
+            to={link.path} 
+            key={index} 
+            className="card action-card"
+            style={{ '--action-color': link.color }}
+          >
+            <div style={{ 
+              fontWeight: 600, 
+              color: link.color,
+              fontSize: '0.95rem'
+            }}>
+              {link.title}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
+              {link.description}
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* Animations */}
       <style>{`
-        .dashboard-page {
-          padding: 2rem;
-          max-width: 1400px;
-          margin: 0 auto;
-          min-height: 100vh;
-          background: #FFFFFF;
+        .delai-1 { animation-delay: 0.1s; }
+        .delai-2 { animation-delay: 0.2s; }
+        .anime-apparition-bas {
+          animation: apparitionBas 0.6s ease forwards;
+          opacity: 0;
         }
-
-        .page-header {
-          text-align: center;
-          margin-bottom: 3rem;
-        }
-
-        .page-header h1 {
-          font-size: 2.5rem;
-          margin-bottom: 0.5rem;
-          background: linear-gradient(135deg, #f05b7f, #f28c4b);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          font-weight: 700;
-          letter-spacing: -0.03em;
-        }
-
-        .page-header .subtitle {
-          color: #6B7280;
-          font-size: 1.1rem;
-        }
-
-        h2 {
-          font-size: 1.25rem;
-          margin-bottom: 1rem;
-          color: #1F2937;
-          font-weight: 600;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-
-        .stats-section {
-          margin-bottom: 3rem;
-        }
-
-        /* Stats Horizontal */
-        .stats-horizontal {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 1.5rem;
-        }
-
-        .stat-card {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          padding: 1.5rem !important;
-          cursor: pointer;
-          text-decoration: none;
-          color: #1F2937;
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          border: 1px solid #E5E7EB;
-          background: #FFFFFF;
-        }
-
-        .stat-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 12px 40px rgba(236, 72, 153, 0.15);
-          border-color: var(--stat-color);
-        }
-
-        .stat-content {
-          flex: 1;
-          text-align: center;
-        }
-
-        .stat-value {
-          font-size: 2.5rem;
-          font-weight: 700;
-          line-height: 1.2;
-        }
-
-        .stat-title {
-          font-weight: 600;
-          font-size: 0.95rem;
-          margin-top: 0.25rem;
-          color: #1F2937;
-        }
-
-        .stat-description {
-          font-size: 0.8rem;
-          color: #9CA3AF;
-          margin-top: 0.25rem;
-        }
-
-        /* Quick Links Horizontal */
-        .links-section {
-          margin-bottom: 2rem;
-        }
-
-        .quick-links-horizontal {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1rem;
-        }
-
-        .quick-link-card {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          padding: 1.25rem !important;
-          cursor: pointer;
-          text-decoration: none;
-          color: #1F2937;
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          border: 1px solid #E5E7EB;
-          background: #FFFFFF;
-        }
-
-        .quick-link-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 12px 40px rgba(236, 72, 153, 0.15);
-          border-color: var(--link-color);
-        }
-
-        .quick-link-title {
-          font-weight: 600;
-          font-size: 0.95rem;
-          white-space: nowrap;
-        }
-
-        .quick-link-description {
-          font-size: 0.75rem;
-          color: #9CA3AF;
-        }
-
-        @media (max-width: 1024px) {
-          .stats-horizontal {
-            grid-template-columns: repeat(2, 1fr);
+        @keyframes apparitionBas {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
           }
-          
-          .quick-links-horizontal {
-            grid-template-columns: repeat(2, 1fr);
+          to {
+            opacity: 1;
+            transform: translateY(0);
           }
         }
-
-        @media (max-width: 768px) {
-          .stats-horizontal {
-            grid-template-columns: 1fr;
-          }
-
-          .quick-links-horizontal {
-            grid-template-columns: 1fr;
-          }
-
-          .page-header h1 {
-            font-size: 1.75rem;
-          }
+        .stat-card::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 3px;
+          background: var(--stat-accent, var(--rose-500));
+          transform: scaleX(0);
+          transform-origin: left;
+          transition: transform 0.3s ease;
+        }
+        .stat-card:hover::before {
+          transform: scaleX(1);
+        }
+        .action-card {
+          text-align: left;
+        }
+        .action-card:hover {
+          border-color: var(--action-color, var(--rose-400));
         }
       `}</style>
     </div>
@@ -263,3 +212,4 @@ export const DashboardAdmin = () => {
 };
 
 export default DashboardAdmin;
+

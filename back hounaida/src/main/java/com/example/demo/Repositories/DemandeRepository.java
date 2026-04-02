@@ -27,7 +27,7 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
 
     @Query("SELECT d FROM Demande d WHERE d.user.id = :userId AND " +
             "((d.dateDebut BETWEEN :start AND :end) OR (d.dateFin BETWEEN :start AND :end) " +
-            "OR (:start BETWEEN d.dateDebut AND d.dateFin)) AND d.statut != 'REFUSEE'")
+            "OR (:start BETWEEN d.dateDebut AND d.dateFin)) AND d.statut NOT IN ('REFUSEE', 'ANNULEE')")
     List<Demande> findOverlappingDemands(
             @Param("userId") Long userId,
             @Param("start") LocalDate start,

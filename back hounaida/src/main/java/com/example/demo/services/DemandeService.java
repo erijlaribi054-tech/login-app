@@ -1,6 +1,5 @@
 package com.example.demo.services;
 
-
 import com.example.demo.Entity.Demande;
 import com.example.demo.Enum.StatutDemande;
 import com.example.demo.Repositories.DemandeRepository;
@@ -26,82 +25,58 @@ public abstract class DemandeService<T extends Demande> {
     @Autowired
     protected NotificationService notificationService;
 
-    // ========== ABSTRACT METHODS ==========
+    // ========== MÉTHODES ABSTRAITES ==========
+
     public abstract T createDemande(T demande, Long userId);
     public abstract T updateDemande(Long id, T demandeDetails);
     public abstract void validateDemande(Long id, String commentaire);
     public abstract void refuseDemande(Long id, String commentaire);
 
-    // ========== COMMON METHODS ==========
+    // ========== MÉTHODES COMMUNES ==========
 
     // Get by ID
-    public Optional<Demande> getDemandeById(Long id) {
-        return demandeRepository.findById(id);
+    public Optional<T> getDemandeById(Long id) {
+        return (Optional<T>) demandeRepository.findById(id);
     }
 
-    // Get all
-    public List<Demande> getAllDemandes() {
-        return demandeRepository.findAll();
+    // Get all demandes
+    public List<T> getAllDemandes() {
+        return (List<T>) demandeRepository.findAll();
     }
 
-    // Get by user
-    @SuppressWarnings("unchecked")
+    // Get demandes by user
     public List<T> getDemandesByUser(Long userId) {
         return (List<T>) demandeRepository.findByUserId(userId);
     }
 
-    // Get by status
-    @SuppressWarnings("unchecked")
+    // Get demandes by status
     public List<T> getDemandesByStatus(StatutDemande statut) {
         return (List<T>) demandeRepository.findByStatut(statut);
     }
 
-    // Get by user and status (returns Demande)
-    public List<Demande> getDemandesByUserAndStatus(Long userId, StatutDemande statut) {
-        return demandeRepository.findByUserIdAndStatut(userId, statut);
+    // Get demandes by user and status
+    public List<T> getDemandesByUserAndStatus(Long userId, StatutDemande statut) {
+        return (List<T>) demandeRepository.findByUserIdAndStatut(userId, statut);
     }
 
-    // Get pending
-    @SuppressWarnings("unchecked")
+    // Get pending demandes
     public List<T> getPendingDemandes() {
         return (List<T>) demandeRepository.findAllPendingDemands();
     }
 
-    // Get by date range
-    @SuppressWarnings("unchecked")
+    // Get demandes by date range
     public List<T> getDemandesByDateRange(LocalDate start, LocalDate end) {
         return (List<T>) demandeRepository.findByDateDebutBetween(start, end);
     }
 
-    // ✅ AJOUTER CETTE MÉTHODE (manquante)
-    public List<Demande> getDemandesByUserAndDateRange(Long userId, LocalDate start, LocalDate end) {
-        return demandeRepository.findByUserIdAndDateDebutBetween(userId, start, end);
-    }
-
-    // Get by year and month
-    @SuppressWarnings("unchecked")
-    public List<T> getDemandesByYearAndMonth(int year, int month) {
-        return (List<T>) demandeRepository.findByYearAndMonth(year, month);
-    }
-
-    // Get current validated demands
-    public List<Demande> getCurrentValidatedDemands() {
-        return demandeRepository.findCurrentValidatedDemands();
-    }
-
-    // Get past validated demands
-    public List<Demande> getPastValidatedDemands() {
-        return demandeRepository.findPastValidatedDemands();
-    }
-
-    // Search by commentaire
-    public List<Demande> searchByCommentaire(String keyword) {
-        return demandeRepository.searchByCommentaire(keyword);
+    // Get demandes by user and date range
+    public List<T> getDemandesByUserAndDateRange(Long userId, LocalDate start, LocalDate end) {
+        return (List<T>) demandeRepository.findByUserIdAndDateDebutBetween(userId, start, end);
     }
 
     // Cancel demande
     public void annulerDemande(Long id) {
-        Demande demande = demandeRepository.findById(id)
+        T demande = (T) demandeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Demande not found with id: " + id));
 
         if (demande.getStatut() == StatutDemande.VALIDEE) {
@@ -115,7 +90,7 @@ public abstract class DemandeService<T extends Demande> {
 
     // Delete demande
     public void deleteDemande(Long id) {
-        Demande demande = demandeRepository.findById(id)
+        T demande = (T) demandeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Demande not found with id: " + id));
 
         if (demande.getStatut() == StatutDemande.VALIDEE) {
@@ -125,33 +100,33 @@ public abstract class DemandeService<T extends Demande> {
         demandeRepository.delete(demande);
     }
 
-    // Check overlapping
+    // Check overlapping demandes
     public boolean checkOverlappingDemandes(Long userId, LocalDate start, LocalDate end) {
-        List<Demande> overlapping = demandeRepository.findOverlappingDemands(userId, start, end);
+        List<T> overlapping = (List<T>) demandeRepository.findOverlappingDemands(userId, start, end);
         return !overlapping.isEmpty();
     }
 
-    // Count by status
+    // Count demandes by status
     public List<Object[]> countDemandesByStatus() {
         return demandeRepository.countByStatut();
     }
 
-    // Count by user
+    // Count demandes by user
     public long countByUserId(Long userId) {
         return demandeRepository.countByUserId(userId);
     }
 
-    // Count by user and status
+    // Count demandes by user and status
     public long countByUserIdAndStatut(Long userId, StatutDemande statut) {
         return demandeRepository.countByUserIdAndStatut(userId, statut);
     }
 
-    // Get monthly statistics
+    // Monthly statistics
     public List<Object[]> getMonthlyStatistics() {
         return demandeRepository.getMonthlyStatistics();
     }
 
-    // Get top users by demandes
+    // Top users by demandes
     public List<Object[]> getTopUsersByDemandes() {
         return demandeRepository.getTopUsersByDemandes();
     }

@@ -8,6 +8,7 @@ const menuItems = [
   { text: 'Nouvelle demande teletravail', path: '/employe/nouvelle-demande-teletravail' },
   { text: 'Mes demandes', path: '/employe/mes-demandes' },
   { text: 'Mes soldes', path: '/employe/mes-soldes' },
+  { text: 'Mon planning', path: '/employe/mon-planning' },
   { text: 'Mon profil', path: '/employe/mon-profil' },
 ];
 

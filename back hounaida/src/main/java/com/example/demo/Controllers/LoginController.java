@@ -8,6 +8,8 @@ import com.example.demo.Repositories.UserRepository;
 import com.example.demo.services.AuthentificationService;
 import com.example.demo.services.NotificationService;
 import com.example.demo.services.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +23,8 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/auth")
 public class LoginController {
+
+    private static final Logger log = LoggerFactory.getLogger(LoginController.class);
 
     @Autowired
     private UserService userService;
@@ -38,37 +42,51 @@ public class LoginController {
     private NotificationService notificationService;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
+    public ResponseEntity<?> login(@RequestBody(required = false) Map<String, String> credentials) {
+        if (credentials == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Le corps de la requete est requis"));
+        }
+
         String email = credentials.get("email");
         String password = credentials.get("password");
+        if (email != null) {
+            email = email.trim();
+        }
 
         if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", "Email et mot de passe sont requis"));
         }
 
-        Optional<User> userOpt = userService.getUserByEmailWithAuthAndRoles(email);
-        if (userOpt.isPresent()) {
-            User user = userOpt.get();
+        try {
+            Optional<User> userOpt = userService.getUserByEmailWithAuthAndRoles(email);
+            if (userOpt.isPresent()) {
+                User user = userOpt.get();
 
-            if (user.getActif() != null && !user.getActif()) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("error", "Votre compte est desactive. Veuillez contacter l'administrateur."));
-            }
+                if (user.getActif() != null && !user.getActif()) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(Map.of("error", "Votre compte est desactive. Veuillez contacter l'administrateur."));
+                }
 
-            if (user.getMotDePasse() != null && user.getMotDePasse().equals(password)) {
-                String roleName = resolveUserRoleFromUser(user);
-                Map<String, Object> response = new HashMap<>();
-                response.put("token", "jwt-token-" + user.getId() + "-" + System.currentTimeMillis());
-                response.put("user", Map.of(
-                        "id", user.getId(),
-                        "email", user.getEmail() != null ? user.getEmail() : "",
-                        "nom", user.getNom() != null ? user.getNom() : "",
-                        "prenom", user.getPrenom() != null ? user.getPrenom() : "",
-                        "role", roleName
-                ));
-                return ResponseEntity.ok(response);
+                if (isPasswordValid(user, password)) {
+                    String roleName = resolveUserRoleFromUser(user);
+                    Map<String, Object> response = new HashMap<>();
+                    response.put("token", "jwt-token-" + user.getId() + "-" + System.currentTimeMillis());
+                    response.put("user", Map.of(
+                            "id", user.getId(),
+                            "email", user.getEmail() != null ? user.getEmail() : "",
+                            "nom", user.getNom() != null ? user.getNom() : "",
+                            "prenom", user.getPrenom() != null ? user.getPrenom() : "",
+                            "role", roleName
+                    ));
+                    return ResponseEntity.ok(response);
+                }
             }
+        } catch (Exception e) {
+            log.error("Echec technique lors de la tentative de login pour {}", email, e);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Service d'authentification temporairement indisponible"));
         }
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -204,14 +222,14 @@ public class LoginController {
         String fullName = (createdUser.getPrenom() + " " + createdUser.getNom()).trim();
         String message = "Nouvel utilisateur inscrit: " + fullName + " (" + roleName + ")";
 
-        List<User> admins = userRepository.findByRoleName("ADMINISTRATEUR");
+        List<User> admins = userRepository.findByRoleNom("ADMINISTRATEUR");
         for (User admin : admins) {
             if (!admin.getId().equals(createdUser.getId())) {
                 notificationService.createNotificationForUser(admin.getId(), message, "NEW_USER");
             }
         }
 
-        List<User> chefs = userRepository.findByRoleName("CHEF_DE_PROJET");
+        List<User> chefs = userRepository.findByRoleNom("CHEF_DE_PROJET");
         for (User chef : chefs) {
             if (!chef.getId().equals(createdUser.getId())) {
                 notificationService.createNotificationForUser(chef.getId(), message, "NEW_USER");
@@ -221,44 +239,66 @@ public class LoginController {
 
     private String resolveUserRole(Long userId) {
         List<Role> roles = roleRepository.findRolesByUserId(userId);
-        if (roles != null && !roles.isEmpty() && roles.get(0).getNom() != null) {
-            String roleNom = roles.get(0).getNom();
-            if ("ADMINISTRATEUR".equalsIgnoreCase(roleNom)) {
-                return "ADMIN";
-            } else if ("CHEF_DE_PROJET".equalsIgnoreCase(roleNom)) {
-                return "CHEF";
+        if (roles != null) {
+            for (Role role : roles) {
+                if (role == null) {
+                    continue;
+                }
+                String normalized = normalizeRoleName(role.getNom());
+                if (normalized != null) {
+                    return normalized;
+                }
             }
-            return roleNom.toUpperCase();
         }
         return "EMPLOYE";
     }
 
     // Nouvelle méthode qui utilise l'utilisateur déjà chargé avec roles
     private String resolveUserRoleFromUser(User user) {
-        if (user.getRole() != null && user.getRole().getNom() != null) {
-            String roleNom = user.getRole().getNom();
-            if ("ADMINISTRATEUR".equalsIgnoreCase(roleNom)) {
-                return "ADMIN";
-            } else if ("CHEF_DE_PROJET".equalsIgnoreCase(roleNom)) {
-                return "CHEF";
+        if (user != null && user.getRole() != null) {
+            String normalized = normalizeRoleName(user.getRole().getNom());
+            if (normalized != null) {
+                return normalized;
             }
-            return roleNom.toUpperCase();
         }
 
-        if (user.getAuthentification() != null && 
-            user.getAuthentification().getRoles() != null && 
-            !user.getAuthentification().getRoles().isEmpty()) {
-            String roleNom = user.getAuthentification().getRoles().get(0).getNom();
-            if (roleNom != null) {
-                if ("ADMINISTRATEUR".equalsIgnoreCase(roleNom)) {
-                    return "ADMIN";
-                } else if ("CHEF_DE_PROJET".equalsIgnoreCase(roleNom)) {
-                    return "CHEF";
+        if (user != null &&
+            user.getAuthentification() != null &&
+            user.getAuthentification().getRoles() != null) {
+            for (Role role : user.getAuthentification().getRoles()) {
+                if (role == null) {
+                    continue;
                 }
-                return roleNom.toUpperCase();
+                String normalized = normalizeRoleName(role.getNom());
+                if (normalized != null) {
+                    return normalized;
+                }
             }
         }
+
         return "EMPLOYE";
+    }
+
+    private String normalizeRoleName(String roleNom) {
+        if (roleNom == null || roleNom.isBlank()) {
+            return null;
+        }
+
+        if ("ADMINISTRATEUR".equalsIgnoreCase(roleNom)) {
+            return "ADMIN";
+        }
+
+        if ("CHEF_DE_PROJET".equalsIgnoreCase(roleNom)) {
+            return "CHEF";
+        }
+
+        return roleNom.toUpperCase();
+    }
+
+    private boolean isPasswordValid(User user, String password) {
+        return user != null &&
+                user.getMotDePasse() != null &&
+                user.getMotDePasse().equals(password);
     }
 
     private String mapRoleName(String role) {

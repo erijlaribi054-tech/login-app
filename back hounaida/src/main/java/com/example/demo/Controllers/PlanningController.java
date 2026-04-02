@@ -1,11 +1,8 @@
 package com.example.demo.Controllers;
 
 import com.example.demo.Entity.PlanningMensuel;
-import com.example.demo.Entity.User;
-import com.example.demo.Repositories.UserRepository;
-import com.example.demo.services.PlanningMensuelService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
+import com.example.demo.services.PlanningService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,97 +10,108 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controleur REST pour la gestion du planning mensuel
+ */
 @RestController
 @RequestMapping("/api/planning")
-@RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class PlanningController {
 
-    private final PlanningMensuelService planningMensuelService;
-    private final UserRepository userRepository;
+    @Autowired
+    private PlanningService planningService;
 
-    @PostMapping("/user/{userId}/generer/{annee}/{mois}")
-    public ResponseEntity<PlanningMensuel> genererPlanning(
-            @PathVariable Long userId,
+    /**
+     * Genere le planning pour le mois en cours
+     */
+    @PostMapping("/generer")
+    public ResponseEntity<Map<String, Object>> genererPlanningMensuel() {
+        String result = planningService.genererPlanningMensuel();
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", result
+        ));
+    }
+
+    /**
+     * Genere le planning pour un mois specifique
+     */
+    @PostMapping("/generer/{annee}/{mois}")
+    public ResponseEntity<Map<String, Object>> genererPlanningPourMois(
             @PathVariable int annee,
             @PathVariable int mois) {
-        
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
-        
-        PlanningMensuel planning = planningMensuelService.genererPlanningAleatoire(user, annee, mois);
+        String result = planningService.genererPlanningPourMois(annee, mois);
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", result
+        ));
+    }
+
+    /**
+     * Recupere le planning du mois en cours pour un utilisateur
+     */
+    @GetMapping("/utilisateur/{userId}/mois-courant")
+    public ResponseEntity<List<PlanningMensuel>> getPlanningMoisEnCours(@PathVariable Long userId) {
+        List<PlanningMensuel> planning = planningService.getPlanningMoisEnCours(userId);
         return ResponseEntity.ok(planning);
     }
 
-    @PostMapping("/equipe/{equipeId}/generer/{annee}/{mois}")
-    public ResponseEntity<List<PlanningMensuel>> genererPlanningEquipe(
-            @PathVariable Long equipeId,
-            @PathVariable int annee,
-            @PathVariable int mois) {
-        
-        List<PlanningMensuel> plannings = planningMensuelService.genererPlanningEquipe(equipeId, annee, mois);
-        return ResponseEntity.ok(plannings);
-    }
-
-    @PostMapping("/generer-tous/{annee}/{mois}")
-    public ResponseEntity<List<PlanningMensuel>> genererPlanningTous(
-            @PathVariable int annee,
-            @PathVariable int mois) {
-        
-        List<PlanningMensuel> plannings = planningMensuelService.genererPlanningTousEmployes(annee, mois);
-        return ResponseEntity.ok(plannings);
-    }
-
-    @GetMapping("/user/{userId}/{annee}/{mois}")
-    public ResponseEntity<PlanningMensuel> getPlanning(
+    /**
+     * Recupere le planning d un utilisateur pour un mois specifique
+     */
+    @GetMapping("/utilisateur/{userId}/{annee}/{mois}")
+    public ResponseEntity<List<PlanningMensuel>> getPlanningUtilisateur(
             @PathVariable Long userId,
             @PathVariable int annee,
             @PathVariable int mois) {
-        
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
-        
-        return planningMensuelService.getPlanning(user, annee, mois)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        List<PlanningMensuel> planning = planningService.getPlanningUtilisateur(userId, annee, mois);
+        return ResponseEntity.ok(planning);
     }
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<PlanningMensuel>> getAllPlannings(@PathVariable Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
-        
-        List<PlanningMensuel> plannings = planningMensuelService.getPlanningsByUser(user);
-        return ResponseEntity.ok(plannings);
+    /**
+     * Recupere le planning d une equipe pour un mois specifique
+     */
+    @GetMapping("/equipe/{equipe}/{annee}/{mois}")
+    public ResponseEntity<List<PlanningMensuel>> getPlanningEquipe(
+            @PathVariable String equipe,
+            @PathVariable int annee,
+            @PathVariable int mois) {
+        List<PlanningMensuel> planning = planningService.getPlanningEquipe(equipe, annee, mois);
+        return ResponseEntity.ok(planning);
     }
 
-    @GetMapping("/user/{userId}/teletravail")
-    public ResponseEntity<Map<String, Boolean>> checkTeletravail(
-            @PathVariable Long userId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
-        
-        boolean isTeletravail = planningMensuelService.isTeletravail(user, date);
-        return ResponseEntity.ok(Map.of("teletravail", isTeletravail));
-    }
-
-    @PutMapping("/user/{userId}/echanger/{annee}/{mois}")
-    public ResponseEntity<PlanningMensuel> echangerJours(
+    /**
+     * Recupere les statistiques du mois pour un utilisateur
+     */
+    @GetMapping("/utilisateur/{userId}/statistiques/{annee}/{mois}")
+    public ResponseEntity<Map<String, Object>> getStatistiquesMois(
             @PathVariable Long userId,
             @PathVariable int annee,
-            @PathVariable int mois,
-            @RequestBody List<String> nouveauxJours) {
-        
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
-        
-        try {
-            PlanningMensuel planning = planningMensuelService.echangerJoursTeletravail(user, annee, mois, nouveauxJours);
-            return ResponseEntity.ok(planning);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+            @PathVariable int mois) {
+        Map<String, Object> stats = planningService.getStatistiquesMois(userId, annee, mois);
+        return ResponseEntity.ok(stats);
+    }
+
+    /**
+     * Recupere les jours de teletravail de l equipe pour le mois
+     */
+    @GetMapping("/equipe/{equipe}/jours-teletravail/{annee}/{mois}")
+    public ResponseEntity<Map<String, Object>> getJoursTelettravailEquipe(
+            @PathVariable String equipe,
+            @PathVariable int annee,
+            @PathVariable int mois) {
+        Map<String, Object> result = planningService.getJoursTelettravailEquipe(equipe, annee, mois);
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Endpoint de test
+     */
+    @GetMapping("/test")
+    public ResponseEntity<Map<String, String>> test() {
+        return ResponseEntity.ok(Map.of(
+                "status", "OK",
+                "message", "Planning API is running"
+        ));
     }
 }

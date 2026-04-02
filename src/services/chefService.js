@@ -103,6 +103,12 @@ const chefService = {
     return response.data;
   },
 
+  // Cancel a leave request
+  cancelConge: async (id) => {
+    const response = await api.put(`/demandes-conge/${id}/annuler`);
+    return response.data;
+  },
+
   // Approve a telework request
   approveTeletravail: async (id, commentaire = 'Validée') => {
     const response = await api.put(`/demandes-teletravail/${id}/valider`, { commentaire });
@@ -112,6 +118,12 @@ const chefService = {
   // Reject a telework request
   rejectTeletravail: async (id, commentaire) => {
     const response = await api.put(`/demandes-teletravail/${id}/refuser`, { commentaire });
+    return response.data;
+  },
+
+  // Cancel a telework request
+  cancelTeletravail: async (id) => {
+    const response = await api.put(`/demandes-teletravail/${id}/annuler`);
     return response.data;
   },
 };

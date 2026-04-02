@@ -27,13 +27,13 @@ public class DataInitializer {
             TypeCongeRepository typeCongeRepository
     ) {
         return args -> {
-            // Types de congés selon les specs
-            ensureTypeConge(typeCongeRepository, "CONGE_PAYE", "Congés payés", "Congés payés annuels", 24);
-            ensureTypeConge(typeCongeRepository, "MALADIE", "Congé maladie", "Congé maladie", 5);
-            ensureTypeConge(typeCongeRepository, "MATERNITE", "Congé maternité", "Congé d'accouchement maternel", 112);
-            ensureTypeConge(typeCongeRepository, "PATERNITE", "Congé paternité", "Congé paternité", 28);
-            ensureTypeConge(typeCongeRepository, "SANS_SOLDE", "Congé sans solde", "Congé sans solde", 30);
-            ensureTypeConge(typeCongeRepository, "EXCEPTIONNEL", "Congé exceptionnel", "Congé exceptionnel", 3);
+            ensureTypeConge(typeCongeRepository, "CP", "Conges payes", "Conges payes annuels", 25);
+            ensureTypeConge(typeCongeRepository, "RTT", "RTT", "Reduction du temps de travail", 10);
+            ensureTypeConge(typeCongeRepository, "MAL", "Conge maladie", "Conge maladie", 90);
+            ensureTypeConge(typeCongeRepository, "EXC", "Conge exceptionnel", "Conge exceptionnel", 5);
+            ensureTypeConge(typeCongeRepository, "CSS", "Conge sans solde", "Conge sans solde", 30);
+            ensureTypeConge(typeCongeRepository, "PAR", "Conge parental", "Conge parental", 365);
+            ensureTypeConge(typeCongeRepository, "MAT", "Conge maternite", "Congé d'accouchement maternel", 112);
 
             ensureUserWithRole(
                     "admin@test.com",

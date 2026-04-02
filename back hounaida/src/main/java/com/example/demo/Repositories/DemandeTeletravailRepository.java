@@ -16,16 +16,16 @@ public interface DemandeTeletravailRepository extends JpaRepository<DemandeTelet
     // Find by user ID
     List<DemandeTeletravail> findByUserId(Long userId);
 
-    // ✅ AJOUTER CETTE MÉTHODE
+    // Find by status
     List<DemandeTeletravail> findByStatut(StatutDemande statut);
 
     // Find by user ID and status
     List<DemandeTeletravail> findByUserIdAndStatut(Long userId, StatutDemande statut);
 
-    // Find by motif containing
+    // Find by motif containing (ignore case)
     List<DemandeTeletravail> findByMotifContainingIgnoreCase(String motif);
 
-    // Find by adresse teletravail containing
+    // Find by adresse teletravail containing (ignore case)
     List<DemandeTeletravail> findByAdresseTeletravailContainingIgnoreCase(String adresse);
 
     // Find by user ID and date range
@@ -36,11 +36,12 @@ public interface DemandeTeletravailRepository extends JpaRepository<DemandeTelet
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 
-    // Find pending demands for validation
+    // Find pending demands for validation (dateDebut in future)
     @Query("SELECT dt FROM DemandeTeletravail dt WHERE dt.statut = 'EN_ATTENTE' AND dt.dateDebut > CURRENT_DATE")
     List<DemandeTeletravail> findPendingDemandsForValidation();
 
-    // Count by month and year
-    @Query("SELECT COUNT(dt) FROM DemandeTeletravail dt WHERE MONTH(dt.dateDebut) = :month AND YEAR(dt.dateDebut) = :year")
+    // Count demandes by month and year
+    @Query("SELECT COUNT(dt) FROM DemandeTeletravail dt " +
+            "WHERE FUNCTION('MONTH', dt.dateDebut) = :month AND FUNCTION('YEAR', dt.dateDebut) = :year")
     long countByMonthAndYear(@Param("month") int month, @Param("year") int year);
 }

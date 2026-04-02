@@ -12,12 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -31,112 +26,83 @@ public class DemandeTeletravailController {
     @Autowired
     private UserService userService;
 
-    // Get all leave requests
     @GetMapping
     public ResponseEntity<List<DemandeTeletravail>> getAllDemandes() {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.getAllDemandesTeletravail();
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.getAllDemandesTeletravail(), HttpStatus.OK);
     }
 
-    // Get demande by ID
     @GetMapping("/{id}")
     public ResponseEntity<DemandeTeletravail> getDemandeById(@PathVariable Long id) {
-        Optional<DemandeTeletravail> demande = demandeTeletravailService.getDemandeTeletravailById(id);
-        return demande.map(value -> new ResponseEntity<>(value, HttpStatus.OK))
+        return demandeTeletravailService.getDemandeTeletravailById(id)
+                .map(d -> new ResponseEntity<>(d, HttpStatus.OK))
                 .orElseGet(() -> new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
-    // Get pending demandes
     @GetMapping("/pending")
     public ResponseEntity<List<DemandeTeletravail>> getPendingDemandes() {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailByStatus(StatutDemande.En_ATTENTE);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailByStatus(StatutDemande.En_ATTENTE), HttpStatus.OK);
     }
 
-    // NEW: Get pending telework requests by chef's team
     @GetMapping("/chef/{chefId}/pending")
     public ResponseEntity<List<DemandeTeletravail>> getPendingDemandesByChef(@PathVariable Long chefId) {
         Optional<User> chefOpt = userService.getUserById(chefId);
-        if (!chefOpt.isPresent()) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
-        
+        if (!chefOpt.isPresent()) return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+
         User chef = chefOpt.get();
-        List<User> teamMembers;
-        String equipeName = chef.getEquipe();
-        
-        if (equipeName == null || equipeName.isBlank()) {
-            // If no equipe, get all employees
-            teamMembers = userService.getAllUsers().stream()
-                .filter(u -> u.getRole() == null || 
-                            u.getRole().getNom() == null ||
-                            u.getRole().getNom().equals("EMPLOYE"))
+        List<User> teamMembers = (chef.getEquipe() == null || chef.getEquipe().isBlank())
+                ? userService.getAllUsers().stream()
+                        .filter(u -> u.getRole() == null || "EMPLOYE".equals(u.getRole().getNom()))
+                        .collect(Collectors.toList())
+                : userService.getUsersByEquipe(chef.getEquipe());
+
+        Set<Long> teamIds = teamMembers.stream().map(User::getId).collect(Collectors.toSet());
+        List<DemandeTeletravail> teamPending = demandeTeletravailService.findDemandesTeletravailByStatus(StatutDemande.En_ATTENTE).stream()
+                .filter(d -> d.getUser() != null && teamIds.contains(d.getUser().getId()))
                 .collect(Collectors.toList());
-        } else {
-            teamMembers = userService.getUsersByEquipe(equipeName);
-        }
-        
-        Set<Long> teamMemberIds = new HashSet<>();
-        for (User member : teamMembers) {
-            teamMemberIds.add(member.getId());
-        }
-        
-        List<DemandeTeletravail> allPending = demandeTeletravailService.findDemandesTeletravailByStatus(StatutDemande.En_ATTENTE);
-        List<DemandeTeletravail> teamPending = allPending.stream()
-            .filter(d -> d.getUser() != null && teamMemberIds.contains(d.getUser().getId()))
-            .collect(Collectors.toList());
-        
+
         return new ResponseEntity<>(teamPending, HttpStatus.OK);
     }
 
-    // Get demandes by date range
     @GetMapping("/date-range")
     public ResponseEntity<List<DemandeTeletravail>> getDemandesByDateRange(
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate start,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate end) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.getAllDemandesTeletravail().stream()
-                .filter(d -> d.getDateDebut() != null && d.getDateDebut().compareTo(start) >= 0)
-                .filter(d -> d.getDateDebut() != null && d.getDateDebut().compareTo(end) <= 0)
+
+        List<DemandeTeletravail> filtered = demandeTeletravailService.getAllDemandesTeletravail().stream()
+                .filter(d -> d.getDateDebut() != null && !d.getDateDebut().isBefore(start) && !d.getDateDebut().isAfter(end))
                 .collect(Collectors.toList());
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+
+        return new ResponseEntity<>(filtered, HttpStatus.OK);
     }
 
     @GetMapping("/utilisateur/{userId}")
     public ResponseEntity<List<DemandeTeletravail>> getDemandesByUser(@PathVariable Long userId) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailByUser(userId);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailByUser(userId), HttpStatus.OK);
     }
 
     @GetMapping("/statut/{statut}")
     public ResponseEntity<List<DemandeTeletravail>> getDemandesByStatus(@PathVariable StatutDemande statut) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailByStatus(statut);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailByStatus(statut), HttpStatus.OK);
     }
 
     @GetMapping("/utilisateur/{userId}/statut/{statut}")
-    public ResponseEntity<List<DemandeTeletravail>> getDemandesByUserAndStatus(
-            @PathVariable Long userId,
-            @PathVariable StatutDemande statut) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailByUserAndStatus(userId, statut);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+    public ResponseEntity<List<DemandeTeletravail>> getDemandesByUserAndStatus(@PathVariable Long userId, @PathVariable StatutDemande statut) {
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailByUserAndStatus(userId, statut), HttpStatus.OK);
     }
 
     @GetMapping("/pending-validation")
     public ResponseEntity<List<DemandeTeletravail>> getPendingValidationDemandes() {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailPendingValidation();
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailPendingValidation(), HttpStatus.OK);
     }
 
     @GetMapping("/search/motif")
     public ResponseEntity<List<DemandeTeletravail>> searchByMotif(@RequestParam String motif) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.searchByMotif(motif);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.searchByMotif(motif), HttpStatus.OK);
     }
 
     @GetMapping("/search/adresse")
     public ResponseEntity<List<DemandeTeletravail>> searchByAdresse(@RequestParam String adresse) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.searchByAdresse(adresse);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.searchByAdresse(adresse), HttpStatus.OK);
     }
 
     @GetMapping("/utilisateur/{userId}/date-range")
@@ -144,71 +110,45 @@ public class DemandeTeletravailController {
             @PathVariable Long userId,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate start,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate end) {
-        List<DemandeTeletravail> demandes = demandeTeletravailService.findDemandesTeletravailInDateRange(userId, start, end);
-        return new ResponseEntity<>(demandes, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.findDemandesTeletravailInDateRange(userId, start, end), HttpStatus.OK);
     }
 
-    // POST, PUT, DELETE methods
-
     @PostMapping("/utilisateur/{userId}")
-    public ResponseEntity<?> createDemande(
-            @PathVariable Long userId,
-            @RequestBody DemandeTeletravail demande) {
+    public ResponseEntity<?> createDemande(@PathVariable Long userId, @RequestBody DemandeTeletravail demande) {
         try {
-            DemandeTeletravail created = demandeTeletravailService.createDemande(demande, userId);
-            return new ResponseEntity<>(created, HttpStatus.CREATED);
+            return new ResponseEntity<>(demandeTeletravailService.createDemande(demande, userId), HttpStatus.CREATED);
         } catch (RuntimeException e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateDemande(
-            @PathVariable Long id,
-            @RequestBody DemandeTeletravail demande) {
+    public ResponseEntity<?> updateDemande(@PathVariable Long id, @RequestBody DemandeTeletravail demande) {
         try {
-            DemandeTeletravail updated = demandeTeletravailService.updateDemande(id, demande);
-            return new ResponseEntity<>(updated, HttpStatus.OK);
+            return new ResponseEntity<>(demandeTeletravailService.updateDemande(id, demande), HttpStatus.OK);
         } catch (RuntimeException e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 
     @PutMapping("/{id}/valider")
-    public ResponseEntity<?> validateDemande(
-            @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> request) {
+    public ResponseEntity<?> validateDemande(@PathVariable Long id, @RequestBody(required = false) Map<String, String> request) {
         try {
             String commentaire = request != null ? request.get("commentaire") : "Validated";
             demandeTeletravailService.validateDemande(id, commentaire);
-            Map<String, Object> response = new HashMap<>();
-            response.put("message", "Telework request validated successfully");
-            return new ResponseEntity<>(response, HttpStatus.OK);
+            return new ResponseEntity<>(Map.of("message", "Telework request validated successfully"), HttpStatus.OK);
         } catch (RuntimeException e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 
     @PutMapping("/{id}/refuser")
-    public ResponseEntity<?> refuseDemande(
-            @PathVariable Long id,
-            @RequestBody Map<String, String> request) {
+    public ResponseEntity<?> refuseDemande(@PathVariable Long id, @RequestBody Map<String, String> request) {
         try {
-            String commentaire = request.get("commentaire");
-            demandeTeletravailService.refuseDemande(id, commentaire);
-            Map<String, Object> response = new HashMap<>();
-            response.put("message", "Telework request refused successfully");
-            return new ResponseEntity<>(response, HttpStatus.OK);
+            demandeTeletravailService.refuseDemande(id, request.get("commentaire"));
+            return new ResponseEntity<>(Map.of("message", "Telework request refused successfully"), HttpStatus.OK);
         } catch (RuntimeException e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 
@@ -216,13 +156,9 @@ public class DemandeTeletravailController {
     public ResponseEntity<?> annulerDemande(@PathVariable Long id) {
         try {
             demandeTeletravailService.annulerDemande(id);
-            Map<String, Object> response = new HashMap<>();
-            response.put("message", "Telework request cancelled successfully");
-            return new ResponseEntity<>(response, HttpStatus.OK);
+            return new ResponseEntity<>(Map.of("message", "Telework request cancelled successfully"), HttpStatus.OK);
         } catch (RuntimeException e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 
@@ -232,48 +168,30 @@ public class DemandeTeletravailController {
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate start,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate end) {
         boolean hasOverlap = demandeTeletravailService.checkOverlappingDemandes(userId, start, end);
-        Map<String, Object> response = new HashMap<>();
-        response.put("hasOverlap", hasOverlap);
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        return new ResponseEntity<>(Map.of("hasOverlap", hasOverlap), HttpStatus.OK);
     }
 
     @GetMapping("/statistics/by-status")
     public ResponseEntity<List<Object[]>> countDemandesByStatus() {
-        List<Object[]> counts = demandeTeletravailService.countDemandesByStatus();
-        return new ResponseEntity<>(counts, HttpStatus.OK);
+        return new ResponseEntity<>(demandeTeletravailService.countDemandesByStatus(), HttpStatus.OK);
     }
 
     @GetMapping("/statistics/count-by-month")
-    public ResponseEntity<Map<String, Object>> countByMonthAndYear(
-            @RequestParam int month,
-            @RequestParam int year) {
+    public ResponseEntity<Map<String, Object>> countByMonthAndYear(@RequestParam int month, @RequestParam int year) {
         long count = demandeTeletravailService.countDemandesTeletravailByMonthAndYear(month, year);
-        Map<String, Object> response = new HashMap<>();
-        response.put("month", month);
-        response.put("year", year);
-        response.put("count", count);
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        return new ResponseEntity<>(Map.of("month", month, "year", year, "count", count), HttpStatus.OK);
     }
 
     @GetMapping("/{id}/duree")
     public ResponseEntity<Map<String, Object>> getDuree(@PathVariable Long id) {
         try {
-            Optional<DemandeTeletravail> demande = demandeTeletravailService.getDemandeById(id);
+            Optional<DemandeTeletravail> demandeOpt = demandeTeletravailService.getDemandeTeletravailById(id);
+            if (demandeOpt.isEmpty()) return new ResponseEntity<>(HttpStatus.NOT_FOUND);
 
-            if (demande.isPresent()) {
-                long duree = demande.get().calculerDuree();
-                Map<String, Object> response = new HashMap<>();
-                response.put("id", id);
-                response.put("duree", duree);
-                response.put("unite", "jours");
-                return new ResponseEntity<>(response, HttpStatus.OK);
-            } else {
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
+            long duree = demandeOpt.get().calculerDuree();
+            return new ResponseEntity<>(Map.of("id", id, "duree", duree, "unite", "jours"), HttpStatus.OK);
         } catch (Exception e) {
-            Map<String, Object> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.BAD_REQUEST);
         }
     }
 }

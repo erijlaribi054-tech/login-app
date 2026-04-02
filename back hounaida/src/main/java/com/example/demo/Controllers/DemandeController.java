@@ -1,7 +1,8 @@
 package com.example.demo.Controllers;
 
-
 import com.example.demo.Entity.Demande;
+import com.example.demo.Entity.DemandeConge;
+import com.example.demo.Entity.DemandeTeletravail;
 import com.example.demo.Enum.StatutDemande;
 import com.example.demo.services.DemandeCongeService;
 import com.example.demo.services.DemandeTeletravailService;
@@ -41,14 +42,14 @@ public class DemandeController {
     // ==================== GET BY ID ====================
     @GetMapping("/{id}")
     public ResponseEntity<Demande> getDemandeById(@PathVariable Long id) {
-        Optional<Demande> demande = demandeCongeService.getDemandeById(id);
-        if (demande.isPresent()) {
-            return new ResponseEntity<>(demande.get(), HttpStatus.OK);
+        Optional<DemandeConge> demandeConge = demandeCongeService.getDemandeCongeById(id);
+        if (demandeConge.isPresent()) {
+            return new ResponseEntity<>(demandeConge.get(), HttpStatus.OK);
         }
 
-        demande = demandeTeletravailService.getDemandeById(id);
-        if (demande.isPresent()) {
-            return new ResponseEntity<>(demande.get(), HttpStatus.OK);
+        Optional<DemandeTeletravail> demandeTeletravail = demandeTeletravailService.getDemandeTeletravailById(id);
+        if (demandeTeletravail.isPresent()) {
+            return new ResponseEntity<>(demandeTeletravail.get(), HttpStatus.OK);
         }
 
         return new ResponseEntity<>(HttpStatus.NOT_FOUND);
