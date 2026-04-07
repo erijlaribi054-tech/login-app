@@ -24,7 +24,7 @@ export const GestionSalles = () => {
   // Get current user from localStorage
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const userRole = user.role || '';
-  const isChefOrAdmin = ['ADMIN', 'CHEF_DE_PROJET'].includes(userRole.toUpperCase());
+  const isChefOrAdmin = ['ADMIN', 'CHEF'].includes(userRole.toUpperCase());
 
   const [formData, setFormData] = useState({
     nom: '',
@@ -176,7 +176,7 @@ export const GestionSalles = () => {
       const payload = {
         salleId: selectedSalle.id,
         demandeurId: user.id,
-        demandeurNom: `${user.nom || ''} ${user.prenom || ''}`.trim() || user.email,
+        demandeurNom: `${user.prenom || ''} ${user.nom || ''}`.trim() || user.email,
         demandeurRole: userRole,
         dateDemande: demandeFormData.dateDemande,
         heureDebut: demandeFormData.heureDebut,

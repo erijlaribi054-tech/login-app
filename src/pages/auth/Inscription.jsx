@@ -1,228 +1,137 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { authService } from '../../services/authService';
+import authService from '../../services/authService';
+
+import Logo from '../../components/common/Logo';
 
 export const Inscription = () => {
-  const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    nom: '',
-    prenom: '',
-    email: '',
-    equipe: '',
-    password: '',
-    confirmPassword: '',
-    role: 'EMPLOYE'
-  });
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+    const [formData, setFormData] = useState({
+        prenom: '',
+        nom: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+        equipe: '',
+        role: 'EMPLOYE'
+    });
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+    const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+    const handleChange = (e) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    
-    if (formData.password !== formData.confirmPassword) {
-      setError('Les mots de passe ne correspondent pas');
-      setLoading(false);
-      return;
-    }
-    
-    if (formData.password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères');
-      setLoading(false);
-      return;
-    }
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        
+        if (formData.password !== formData.confirmPassword) {
+            setError('Les mots de passe ne correspondent pas');
+            return;
+        }
 
-    try {
-      await authService.register({
-        email: formData.email,
-        password: formData.password,
-        nom: formData.nom,
-        prenom: formData.prenom,
-        equipe: formData.equipe,
-        role: formData.role
-      });
-      navigate('/login');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Erreur lors de l\'inscription');
-      setLoading(false);
-    }
-  };
+        setLoading(true);
+        try {
+            await authService.register(formData);
+            navigate('/login', { state: { message: 'Inscription réussie ! Vous pouvez vous connecter.' } });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Une erreur est survenue lors de l\'inscription');
+        } finally {
+            setLoading(false);
+        }
+    };
 
   return (
-    <div className="auth-page">
-      <div className="bg-particles">
-        <div className="particle"></div>
-        <div className="particle"></div>
-        <div className="particle"></div>
-        <div className="particle"></div>
-        <div className="particle"></div>
-        <div className="particle"></div>
-      </div>
-      
-      <div className="auth-container">
-        <div className="auth-logo auth-logo-brand">
-          <img
-            className="auth-brand-image"
-            src="/fondative-logo.png"
-            alt="Fondative"
-          />
+    <div className="auth-wrapper">
+      <div className="auth-card-container">
+        <div className="auth-brand animate-fade-in" style={{ marginBottom: '40px' }}>
+          <Logo size={80} showText={true} textColor="#000000" />
         </div>
-
-        <div className="auth-card animate-fade-in">
+        
+        <div className="auth-card animate-fade-in" style={{ animationDelay: '0.2s', padding: '2.5rem' }}>
           <h1 className="auth-title">Inscription</h1>
-          <p className="auth-subtitle">Créez votre compte</p>
+          <p className="auth-subtitle">Créez votre compte collaborateur Fondative.</p>
 
-          {error && (
-            <div className="alert alert-danger">
-              <div className="alert-content">{error}</div>
-            </div>
-          )}
+          {error && <div className="alert alert-danger animate-fade-in">{error}</div>}
 
-          <form onSubmit={handleSubmit} className="auth-form">
-            {/* Sélecteur de type de compte */}
-            <div className="form-group">
-              <label className="form-label">Type de compte</label>
-              <div className="role-selector">
-                <button
-                  type="button"
-                  className={`role-option ${formData.role === 'EMPLOYE' ? 'active' : ''}`}
-                  onClick={() => setFormData({...formData, role: 'EMPLOYE'})}
-                >
-                  <span className="role-icon"></span>
-                  <span>Employé</span>
-                </button>
-                <button
-                  type="button"
-                  className={`role-option ${formData.role === 'CHEF' ? 'active' : ''}`}
-                  onClick={() => setFormData({...formData, role: 'CHEF'})}
-                >
-                  <span className="role-icon"></span>
-                  <span>Chef</span>
-                </button>
-                <button
-                  type="button"
-                  className={`role-option ${formData.role === 'ADMIN' ? 'active' : ''}`}
-                  onClick={() => setFormData({...formData, role: 'ADMIN'})}
-                >
-                  <span className="role-icon"></span>
-                  <span>Admin</span>
-                </button>
-              </div>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-6">
+            <div className="form-group animate-fade-in" style={{ animationDelay: '0.3s' }}>
+               <label className="form-label">Type de compte</label>
+               <div className="flex gap-1 p-1 mb-2" style={{ background: 'rgba(0,0,0,0.03)', borderRadius: '12px' }}>
+                  {['EMPLOYE', 'CHEF', 'ADMIN'].map(r => (
+                    <button 
+                      key={r}
+                      type="button"
+                      className={`btn btn-sm flex-1 ${formData.role === r ? 'btn-primary' : 'btn-ghost'}`}
+                      style={{ borderRadius: '10px', fontSize: '0.75rem' }}
+                      onClick={() => setFormData({...formData, role: r})}
+                    >
+                      {r === 'EMPLOYE' ? 'Employé' : r === 'CHEF' ? 'Manager' : 'Admin'}
+                    </button>
+                  ))}
+               </div>
             </div>
 
-            <div className="grid grid-2 gap-3">
-              <div className="form-group">
-                <label className="form-label">Nom</label>
-                <input 
-                  type="text" 
-                  name="nom"
-                  className="form-input"
-                  value={formData.nom} 
-                  onChange={handleChange} 
-                  placeholder="Votre nom" 
-                  required 
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ animationDelay: '0.4s' }}>
               <div className="form-group">
                 <label className="form-label">Prénom</label>
-                <input 
-                  type="text" 
-                  name="prenom"
-                  className="form-input"
-                  value={formData.prenom} 
-                  onChange={handleChange} 
-                  placeholder="Votre prénom" 
-                  required 
-                />
+                <input type="text" name="prenom" className="form-input" placeholder="Jean" value={formData.prenom} onChange={handleChange} required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Nom</label>
+                <input type="text" name="nom" className="form-input" placeholder="Dupont" value={formData.nom} onChange={handleChange} required />
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Email</label>
-              <input 
-                type="email" 
-                name="email"
-                className="form-input"
-                value={formData.email} 
-                onChange={handleChange} 
-                placeholder="votre@email.com" 
-                required 
-              />
+            <div className="form-group animate-fade-in" style={{ animationDelay: '0.5s' }}>
+              <label className="form-label">Email Professionnel</label>
+              <input type="email" name="email" className="form-input" placeholder="nom@fondative.com" value={formData.email} onChange={handleChange} required />
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Equipe</label>
-              <input
-                type="text"
-                name="equipe"
-                className="form-input"
-                value={formData.equipe}
-                onChange={handleChange}
-                placeholder="Ex: Equipe Alpha"
-              />
+            <div className="form-group animate-fade-in" style={{ animationDelay: '0.6s' }}>
+              <label className="form-label">Équipe / Département</label>
+              <input type="text" name="equipe" className="form-input" placeholder="Ex: Développement, RH..." value={formData.equipe} onChange={handleChange} />
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Mot de passe</label>
-              <div className="password-wrapper">
-                <input 
-                  type={showPassword ? 'text' : 'password'} 
-                  name="password"
-                  className="form-input"
-                  value={formData.password} 
-                  onChange={handleChange} 
-                  placeholder="••••••••" 
-                  required 
-                />
-                <button 
-                  type="button" 
-                  className="password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? 'Afficher' : 'Cacher'}
-                </button>
+            <div className="grid grid-cols-2 gap-4 animate-fade-in" style={{ animationDelay: '0.7s' }}>
+              <div className="form-group">
+                <label className="form-label">Mot de passe</label>
+                <input type="password" name="password" className="form-input" value={formData.password} onChange={handleChange} required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Confirmation</label>
+                <input type="password" name="confirmPassword" className="form-input" value={formData.confirmPassword} onChange={handleChange} required />
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Confirmer le mot de passe</label>
-              <input 
-                type="password" 
-                name="confirmPassword"
-                className="form-input"
-                value={formData.confirmPassword} 
-                onChange={handleChange} 
-                placeholder="••••••••" 
-                required 
-              />
-            </div>
-
-            <button 
-              type="submit" 
-              className="btn btn-primary btn-lg w-full"
-              disabled={loading}
-            >
-              {loading ? (
-                <span>Inscription en cours...</span>
-              ) : (
-                <>
-                  <span>Créer un compte</span>
-                </>
-              )}
+            <button type="submit" className="btn-primary btn-lg w-full mt-2 animate-fade-in" style={{ animationDelay: '0.8s' }} disabled={loading}>
+              {loading ? 'Création...' : 'Créer mon compte'}
             </button>
           </form>
-
-          <div className="auth-footer">
-            Déjà un compte ? <Link to="/login">Se connecter</Link>
-          </div>
         </div>
+
+        <p className="mt-6 text-center text-muted animate-fade-in" style={{ animationDelay: '0.9s' }}>
+          Déjà membre ? <a href="/login" className="font-semibold" style={{ color: 'var(--color-primary)' }}>Se connecter</a>
+        </p>
       </div>
+
+      <style>{`
+        .glass-card {
+          background: rgba(255, 255, 255, 0.75);
+          backdrop-filter: blur(20px) saturate(180%);
+          border: 1px solid rgba(255, 255, 255, 0.5);
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+          border-radius: 24px;
+        }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: 1fr 1fr; }
+        
+        @keyframes logoFloat {
+          0%, 100% { transform: translateY(0) scale(1); }
+          50% { transform: translateY(-10px) scale(1.02); }
+        }
+      `}</style>
     </div>
   );
 };

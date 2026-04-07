@@ -122,6 +122,26 @@ const adminService = {
     await api.delete(`/notifications/${id}`);
     return true;
   },
+
+  /* --- Gestion des Salles (Bug Fix) --- */
+  checkAvailability: async (salleId, date, heureDebut, heureFin) => {
+    const response = await api.get('/planning/salle/check-disponibilite', {
+      params: { salleId, date, heureDebut, heureFin }
+    });
+    return response.data;
+  },
+
+  getReservations: async (salleId, date) => {
+    const response = await api.get('/planning/reservations', {
+      params: { salleId, date }
+    });
+    return response.data;
+  },
+
+  createReservation: async (payload) => {
+    const response = await api.post('/planning/reserver', payload);
+    return response.data;
+  },
 };
 
 export default adminService;

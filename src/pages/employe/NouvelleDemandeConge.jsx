@@ -1,22 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { demandeCongeService, typeCongeService } from '../../services/demandeService';
+import { differenceInDays, startOfDay, parseISO } from 'date-fns';
 import authService from '../../services/authService';
-
-const typeColorByCode = {
-  CP: '#5f6cff',
-  RTT: '#f57c00',
-  MAL: '#ef4444',
-  EXC: '#4caf50',
-};
+import soldeService from '../../services/soldeService';
+import { 
+  BeachAccess as BeachAccessIcon, 
+  Warning as WarningIcon 
+} from '@mui/icons-material';
 
 export const NouvelleDemandeConge = () => {
   const navigate = useNavigate();
   const [typesConge, setTypesConge] = useState([]);
-  const [loadingTypes, setLoadingTypes] = useState(true);
-  const [loadingSubmit, setLoadingSubmit] = useState(false);
+  const [soldes, setSoldes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  const [formData, setFormData] = useState({
+  const [form, setForm] = useState({
     typeCongeId: '',
     dateDebut: '',
     dateFin: '',
@@ -24,158 +26,213 @@ export const NouvelleDemandeConge = () => {
   });
 
   useEffect(() => {
-    const loadTypes = async () => {
+    const user = authService.getCurrentUser();
+    if (!user?.id) return;
+
+    const loadData = async () => {
       try {
-        setLoadingTypes(true);
-        const response = await typeCongeService.getActive();
-        const data = Array.isArray(response?.data) ? response.data : [];
-        setTypesConge(data);
-      } catch (error) {
-        console.error('Erreur chargement types conge:', error);
-        alert('Impossible de charger les types de conge depuis la base de donnees.');
+        setLoading(true);
+        const [typesResp, soldesData] = await Promise.all([
+          typeCongeService.getActive().catch(() => ({ data: [] })),
+          soldeService.getMesSoldes(user.id).catch(() => [])
+        ]);
+        
+        setTypesConge(Array.isArray(typesResp?.data) ? typesResp.data : []);
+        setSoldes(soldesData);
+      } catch (err) {
+        setError('Impossible de charger les données du formulaire.');
       } finally {
-        setLoadingTypes(false);
+        setLoading(false);
       }
     };
 
-    loadTypes();
+    loadData();
   }, []);
 
   const selectedType = useMemo(
-    () => typesConge.find((t) => String(t.id) === String(formData.typeCongeId)),
-    [typesConge, formData.typeCongeId]
+    () => typesConge.find((t) => String(t.id) === String(form.typeCongeId)),
+    [typesConge, form.typeCongeId]
   );
 
-  const validate = () => {
-    if (!formData.typeCongeId) {
-      alert('Veuillez selectionner un type de conge.');
-      return false;
+  const currentSolde = useMemo(() => {
+    if (!form.typeCongeId) return null;
+    return soldes.find(s => String(s.typeConge?.id) === String(form.typeCongeId));
+  }, [soldes, form.typeCongeId]);
+
+  const requestedDays = useMemo(() => {
+    if (!form.dateDebut || !form.dateFin) return 0;
+    try {
+      const start = startOfDay(parseISO(form.dateDebut));
+      const end = startOfDay(parseISO(form.dateFin));
+      
+      if (end < start) return 0;
+      
+      // differenceInDays(end, start) donne la différence brute. 
+      // Pour un compte inclusif (ex: Lundi à Lundi = 1 jour, mais ici on veut 1), 
+      // on ajoute 1 pour inclure le jour de fin.
+      return differenceInDays(end, start) + 1;
+    } catch (e) {
+      return 0;
     }
-    if (!formData.dateDebut || !formData.dateFin) {
-      alert('Veuillez saisir les dates de debut et de fin.');
-      return false;
-    }
-    if (formData.dateFin < formData.dateDebut) {
-      alert('La date de fin doit etre superieure ou egale a la date de debut.');
-      return false;
-    }
+  }, [form.dateDebut, form.dateFin]);
+
+  const canSubmit = useMemo(() => {
+    if (!form.typeCongeId || !form.dateDebut || !form.dateFin) return false;
+    if (requestedDays <= 0) return false;
+    if (currentSolde && requestedDays > currentSolde.soldeRestant) return false;
     return true;
-  };
+  }, [form, requestedDays, currentSolde]);
 
-  const handleSubmit = async () => {
-    if (!validate()) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!canSubmit) return;
 
+    setSubmitting(true);
+    setError('');
     const user = authService.getCurrentUser();
-    if (!user?.id) {
-      alert('Utilisateur non connecte.');
-      return;
-    }
 
-    setLoadingSubmit(true);
     try {
       const payload = {
-        typeCongeId: Number(formData.typeCongeId),
-        dateDebut: formData.dateDebut,
-        dateFin: formData.dateFin,
-        commentaire: formData.motif || '',
+        typeCongeId: Number(form.typeCongeId),
+        dateDebut: form.dateDebut,
+        dateFin: form.dateFin,
+        commentaire: form.motif || '',
       };
 
       await demandeCongeService.create(user.id, payload);
-      alert('Demande de conge soumise avec succes.');
-      navigate('/employe/mes-demandes');
-    } catch (error) {
-      console.error('Erreur soumission demande conge:', error);
-      const message =
-        error?.response?.data?.error ||
-        error?.message ||
-        'Erreur lors de la soumission de la demande.';
-      alert(message);
-    } finally {
-      setLoadingSubmit(false);
+      setSuccess('Votre demande de congé a été soumise avec succès !');
+      setTimeout(() => navigate('/employe/mes-demandes'), 2000);
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || 'Une erreur est survenue.');
+      setSubmitting(false);
     }
   };
 
-  return (
-    <div className="form-page" style={{ maxWidth: 900, margin: '0 auto' }}>
-      <div className="page-header" style={{ marginBottom: '1.5rem' }}>
-        <h1>Nouvelle demande de conge</h1>
-        <p className="subtitle">Formulaire connecte a la base de donnees</p>
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div className="empty-state"><div className="spinner" /></div>
       </div>
+    );
+  }
 
-      <div className="card" style={{ padding: '1.25rem' }}>
-        <div className="form-group" style={{ marginBottom: '1rem' }}>
-          <label>Type de conge</label>
-          {loadingTypes ? (
-            <div>Chargement des types...</div>
-          ) : (
+  return (
+    <div className="page-container" style={{ maxWidth: '700px' }}>
+      <header className="page-header">
+        <div className="flex items-center gap-3">
+          <BeachAccessIcon sx={{ color: 'var(--color-primary)', fontSize: 32 }} />
+          <h1>Nouvelle demande de congé</h1>
+        </div>
+        <p className="subtitle">Planifiez vos absences en quelques clics.</p>
+      </header>
+
+      {error && <div className="alert alert-danger">{error}</div>}
+      {success && <div className="alert alert-success">{success}</div>}
+
+      <div className="card" style={{ padding: '2rem' }}>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group mb-4">
+            <label className="form-label">Type de congé</label>
             <select
-              className="form-input"
-              value={formData.typeCongeId}
-              onChange={(e) => setFormData({ ...formData, typeCongeId: e.target.value })}
+              className="form-select"
+              value={form.typeCongeId}
+              onChange={(e) => setForm({ ...form, typeCongeId: e.target.value })}
+              required
             >
-              <option value="">Selectionner</option>
-              {typesConge.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.libelle} ({type.code})
-                </option>
+              <option value="">Sélectionnez un motif...</option>
+              {typesConge.map((t) => (
+                <option key={t.id} value={t.id}>{t.libelle} ({t.code})</option>
               ))}
             </select>
+          </div>
+
+          {currentSolde && (
+            <div className={`solde-alert mb-4 ${requestedDays > currentSolde.soldeRestant ? 'error' : ''}`}>
+              <div className="flex justify-between items-center">
+                <span>Solde disponible pour <strong>{currentType?.libelle}</strong> :</span>
+                <span className="badge badge-primary">{currentSolde.soldeRestant.toFixed(1)} jours</span>
+              </div>
+              {requestedDays > 0 && (
+                <div className="flex justify-between items-center mt-2" style={{ borderTop: '1px solid rgba(0,0,0,0.05)', paddingTop: '0.5rem' }}>
+                  <span>Durée demandée :</span>
+                  <span className={`font-600 ${requestedDays > currentSolde.soldeRestant ? 'text-danger' : 'text-primary'}`}>
+                    {requestedDays} jour(s)
+                  </span>
+                </div>
+              )}
+              {requestedDays > currentSolde.soldeRestant && (
+                <p className="text-danger mt-2 flex items-center gap-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                  <WarningIcon sx={{ fontSize: 16 }} /> Solde insuffisant pour cette période.
+                </p>
+              )}
+            </div>
           )}
-        </div>
 
-        {selectedType && (
-          <div
-            style={{
-              marginBottom: '1rem',
-              padding: '0.75rem',
-              borderRadius: 10,
-              background: `${typeColorByCode[selectedType.code] || '#6b7280'}20`,
-              border: `1px solid ${typeColorByCode[selectedType.code] || '#6b7280'}`,
-            }}
-          >
-            Duree maximale: {selectedType.dureeMax} jour(s)
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="mb-4">
+            <div className="form-group">
+              <label className="form-label">Date de début</label>
+              <input
+                type="date"
+                className="form-input"
+                value={form.dateDebut}
+                onChange={(e) => setForm({ ...form, dateDebut: e.target.value })}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Date de fin</label>
+              <input
+                type="date"
+                className="form-input"
+                value={form.dateFin}
+                onChange={(e) => setForm({ ...form, dateFin: e.target.value })}
+                min={form.dateDebut}
+                required
+              />
+            </div>
           </div>
-        )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-          <div className="form-group">
-            <label>Date de debut</label>
-            <input
-              type="date"
+          <div className="form-group mb-4">
+            <label className="form-label">Commentaire / Justification (optionnel)</label>
+            <textarea
               className="form-input"
-              value={formData.dateDebut}
-              onChange={(e) => setFormData({ ...formData, dateDebut: e.target.value })}
-            />
+              rows="3"
+              value={form.motif}
+              onChange={(e) => setForm({ ...form, motif: e.target.value })}
+              placeholder="Précisez le motif de votre absence si nécessaire..."
+            ></textarea>
           </div>
-          <div className="form-group">
-            <label>Date de fin</label>
-            <input
-              type="date"
-              className="form-input"
-              value={formData.dateFin}
-              onChange={(e) => setFormData({ ...formData, dateFin: e.target.value })}
-              min={formData.dateDebut || undefined}
-            />
+
+          <div className="flex justify-end gap-2 mt-6">
+            <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>Annuler</button>
+            <button 
+              type="submit" 
+              className="btn btn-primary" 
+              disabled={!canSubmit || submitting}
+            >
+              {submitting ? 'Soumission...' : 'Soumettre ma demande'}
+            </button>
           </div>
-        </div>
-
-        <div className="form-group" style={{ marginTop: '0.75rem' }}>
-          <label>Motif (optionnel)</label>
-          <textarea
-            className="form-input"
-            rows="3"
-            value={formData.motif}
-            onChange={(e) => setFormData({ ...formData, motif: e.target.value })}
-            placeholder="Expliquez brievement votre demande..."
-          />
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-          <button className="btn btn-primary" onClick={handleSubmit} disabled={loadingSubmit || loadingTypes}>
-            {loadingSubmit ? 'Envoi en cours...' : 'Envoyer la demande'}
-          </button>
-        </div>
+        </form>
       </div>
+
+      <style>{`
+        .solde-alert { 
+          padding: 1rem; 
+          background: var(--bg-muted); 
+          border-radius: var(--radius-md);
+          border-left: 4px solid var(--color-primary);
+          font-size: 0.9rem;
+        }
+        .solde-alert.error {
+          background: var(--color-danger-muted);
+          border-left-color: var(--color-danger);
+        }
+        .text-danger { color: var(--color-danger); }
+        .text-primary { color: var(--color-primary); }
+        .font-600 { font-weight: 600; }
+        .mb-4 { margin-bottom: 1.25rem; }
+      `}</style>
     </div>
   );
 };

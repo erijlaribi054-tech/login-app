@@ -1,8 +1,18 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import authService from '../../services/authService';
 import employeService from '../../services/employeService';
 import { demandeService } from '../../services/demandeService';
+import soldeService from '../../services/soldeService';
+import { 
+  BeachAccess as BeachAccessIcon, 
+  FlashOn as FlashOnIcon, 
+  Home as HomeIcon, 
+  Assignment as AssignmentIcon,
+  Event as EventIcon,
+  Visibility as VisibilityIcon,
+  Groups as GroupsIcon
+} from '@mui/icons-material';
+import { useAuthStore } from '../../store/authStore';
 
 const EMPTY_STATS = {
   conges: { disponible: 0, pris: 0, prevus: 0, total: 0 },
@@ -10,36 +20,10 @@ const EMPTY_STATS = {
   teletravail: { disponible: 0, effectue: 0, prevus: 0, total: 0 },
 };
 
-const statusLabel = (statut) => {
-  if (statut === 'VALIDEE') return 'Validée';
-  if (statut === 'REFUSEE') return 'Refusée';
-  if (statut === 'ANNULEE') return 'Annulée';
-  return 'En attente';
-};
-
-const statusClass = (statut) => {
-  if (statut === 'VALIDEE') return 'badge-success';
-  if (statut === 'REFUSEE') return 'badge-danger';
-  if (statut === 'ANNULEE') return 'badge-gris';
-  return 'badge-warning';
-};
-
-const demandeTypeLabel = (demande) => {
-  if (demande.typeDemande === 'TELETRAVAIL') return 'Télétravail';
-  if (demande.typeConge?.libelle) return demande.typeConge.libelle;
-  return 'Congé';
-};
-
-const formatPeriod = (dateDebut, dateFin) => {
-  if (!dateDebut && !dateFin) return '-';
-  if (dateDebut && dateFin && dateDebut !== dateFin) {
-    return `${dateDebut} → ${dateFin}`;
-  }
-  return dateDebut || dateFin || '-';
-};
-
 export const DashboardEmploye = () => {
+  const { utilisateur: currentUser } = useAuthStore();
   const [stats, setStats] = useState(EMPTY_STATS);
+  const [soldes, setSoldes] = useState([]);
   const [dernieresDemandes, setDernieresDemandes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,74 +32,61 @@ export const DashboardEmploye = () => {
     let mounted = true;
 
     const loadDashboard = async () => {
+      if (!currentUser?.id) return;
+
       setLoading(true);
       setError('');
 
       try {
-        const currentUser = authService.getCurrentUser();
-        if (!currentUser?.id) {
-          throw new Error('Utilisateur non connecté');
-        }
-
-        const [dashboardStats, demandesResponse] = await Promise.all([
-          employeService.getDashboardStats(currentUser.id),
-          demandeService.getByUser(currentUser.id),
+        const [dashboardStats, demandesResponse, userSoldes] = await Promise.all([
+          employeService.getDashboardStats(currentUser.id).catch(() => EMPTY_STATS),
+          demandeService.getByUser(currentUser.id).catch(() => ({ data: [] })),
+          soldeService.getMesSoldes(currentUser.id).catch(() => [])
         ]);
 
         if (!mounted) return;
 
-        setStats({
-          conges: dashboardStats?.conges || EMPTY_STATS.conges,
-          rtt: dashboardStats?.rtt || EMPTY_STATS.rtt,
-          teletravail: dashboardStats?.teletravail || EMPTY_STATS.teletravail,
-        });
+        setStats(dashboardStats || EMPTY_STATS);
+        setSoldes(userSoldes);
 
         const demandes = Array.isArray(demandesResponse?.data) ? demandesResponse.data : [];
         const latestDemandes = demandes
-          .sort((a, b) => (a.dateCreation < b.dateCreation ? 1 : -1))
-          .slice(0, 5)
-          .map((demande) => ({
-            id: demande.id,
-            type: demandeTypeLabel(demande),
-            dates: formatPeriod(demande.dateDebut, demande.dateFin),
-            statut: statusLabel(demande.statut),
-            statutRaw: demande.statut,
-          }));
+          .sort((a, b) => new Date(b.dateCreation) - new Date(a.dateCreation))
+          .slice(0, 5);
 
         setDernieresDemandes(latestDemandes);
       } catch (err) {
         if (!mounted) return;
-        const message =
-          err?.response?.data?.error ||
-          err?.message ||
-          'Erreur lors du chargement des données du dashboard';
-        setError(message);
+        setError('Erreur lors du chargement des données. Veuillez réessayer.');
       } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+        if (mounted) setLoading(false);
       }
     };
 
     loadDashboard();
+    return () => { mounted = false; };
+  }, [currentUser]);
 
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const getStatusBadge = (statut) => {
+    const s = statut?.toLowerCase();
+    if (s === 'validee') return <span className="badge badge-success">Validée</span>;
+    if (s === 'refusee') return <span className="badge badge-danger">Refusée</span>;
+    if (s === 'annulee') return <span className="badge">Annulée</span>;
+    return <span className="badge badge-warning">En attente</span>;
+  };
 
-  const quickActions = [
-    { text: 'Nouvelle demande congé', path: '/employe/nouvelle-demande-conge', icon: '📅' },
-    { text: 'Nouvelle demande télétravail', path: '/employe/nouvelle-demande-teletravail', icon: '🏠' },
-    { text: 'Mes demandes', path: '/employe/mes-demandes', icon: '📋' },
-    { text: 'Mes soldes', path: '/employe/mes-soldes', icon: '💰' },
-  ];
+  const getSoldeRestant = (code) => {
+    const s = soldes.find(s => s.typeConge?.code === code);
+    if (!s) return 0;
+    return s.soldeRestant ?? (s.soldeAcquis - s.soldeUtilise);
+  };
 
   if (loading) {
     return (
       <div className="page-container">
-        <div className="loading-container">
-          <div className="loading-spinner"></div>
+        <div className="empty-state">
+          <div className="spinner" style={{ margin: '0 auto 1rem' }} />
+          <p>Préparation de votre espace...</p>
         </div>
       </div>
     );
@@ -123,172 +94,123 @@ export const DashboardEmploye = () => {
 
   return (
     <div className="page-container">
-      {/* Header */}
-      <div className="page-header anime-apparition-bas">
-        <h1>Tableau de bord</h1>
-        <p className="subtitle">Bienvenue dans votre espace personnel</p>
-      </div>
+      <header className="page-header">
+        <h1>Bonjour, {currentUser?.prenom || 'Employé'}</h1>
+        <p className="subtitle">Voici un aperçu de vos absences et plannings pour cette semaine.</p>
+      </header>
 
-      {error && (
-        <div className="alert alert-danger" style={{ marginBottom: '1.5rem', maxWidth: '800px', margin: '0 auto 1.5rem' }}>
-          {error}
+      {error && <div className="alert alert-danger">{error}</div>}
+
+      {/* Stats Cards Row */}
+      <div className="stats-row">
+        <div className="stat-card">
+          <div className="stat-icon" style={{ background: 'rgba(227, 0, 102, 0.1)', color: 'var(--color-primary)' }}>
+            <BeachAccessIcon />
+          </div>
+          <div className="stat-value">{getSoldeRestant('CP').toFixed(1)}</div>
+          <div className="stat-label">Congés Payés</div>
         </div>
-      )}
-
-      {/* Stats Cards */}
-      <div className="stats-grid anime-apparition-bas delai-1">
-        <div className="stat-card" style={{ '--stat-accent': 'var(--rose-500)' }}>
-          <div className="stat-icon" style={{ background: 'var(--rose-100)', color: 'var(--rose-500)' }}>
-            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+        <div className="stat-card">
+          <div className="stat-icon" style={{ background: 'var(--color-secondary-muted)', color: 'var(--color-secondary)' }}>
+            <FlashOnIcon />
           </div>
-          <div>
-            <div className="stat-value" style={{ color: 'var(--rose-600)' }}>{stats.conges.disponible}</div>
-            <div className="stat-label">Jours de congés</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
-              {stats.conges.pris} utilisés sur {stats.conges.total}
-            </div>
-          </div>
+          <div className="stat-value">{getSoldeRestant('RTT').toFixed(0)}</div>
+          <div className="stat-label">Jours RTT</div>
         </div>
-
-        <div className="stat-card" style={{ '--stat-accent': 'var(--rose-600)' }}>
-          <div className="stat-icon" style={{ background: 'var(--rose-200)', color: 'var(--rose-700)' }}>
-            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+        <div className="stat-card">
+          <div className="stat-icon" style={{ background: 'var(--color-info-muted)', color: 'var(--color-info)' }}>
+            <HomeIcon />
           </div>
-          <div>
-            <div className="stat-value" style={{ color: 'var(--rose-700)' }}>{stats.rtt.disponible}</div>
-            <div className="stat-label">Jours de RTT</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
-              {stats.rtt.pris} utilisés sur {stats.rtt.total}
-            </div>
-          </div>
+          <div className="stat-value">{stats.teletravail.disponible}</div>
+          <div className="stat-label">Télétravail dispo.</div>
         </div>
-
-        <div className="stat-card" style={{ '--stat-accent': 'var(--rose-400)' }}>
-          <div className="stat-icon" style={{ background: 'var(--rose-50)', color: 'var(--rose-400)' }}>
-            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
+        <div className="stat-card">
+          <div className="stat-icon" style={{ background: 'var(--color-warning-muted)', color: 'var(--color-warning)' }}>
+            <AssignmentIcon />
           </div>
-          <div>
-            <div className="stat-value" style={{ color: 'var(--rose-500)' }}>{stats.teletravail.disponible}</div>
-            <div className="stat-label">Jours de télétravail</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
-              {stats.teletravail.effectue} effectués sur {stats.teletravail.total}
-            </div>
-          </div>
+          <div className="stat-value">{dernieresDemandes.filter(d => d.statut === 'En_ATTENTE').length}</div>
+          <div className="stat-label">Soumissions en cours</div>
         </div>
       </div>
 
-      {/* Quick Actions */}
-      <h2 className="section-title anime-apparition-bas delai-2" style={{ marginTop: '2rem', marginBottom: '1rem' }}>
-        Actions rapides
-      </h2>
-      <div className="actions-grid anime-apparition-bas delai-2">
-        {quickActions.map((action, index) => (
-          <Link to={action.path} key={index} className="card action-card">
-            <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>{action.icon}</div>
-            <div style={{ fontWeight: 600, color: 'var(--noir-900)' }}>{action.text}</div>
-          </Link>
-        ))}
-      </div>
+      <div className="dashboard-grid">
+        {/* Main Content: Recent Requests */}
+        <div className="card table-card">
+          <div className="card-header">
+            <h3 className="card-title">Dernières activités</h3>
+            <Link to="/employe/mes-demandes" className="btn btn-ghost btn-sm">Voir tout</Link>
+          </div>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Période</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dernieresDemandes.length === 0 ? (
+                <tr>
+                  <td colSpan="3" className="text-center" style={{ padding: '3rem' }}>
+                    <p className="text-tertiary">Aucune demande récente.</p>
+                  </td>
+                </tr>
+              ) : (
+                dernieresDemandes.map(d => (
+                  <tr key={d.id}>
+                    <td>
+                      <span className={`badge ${d.typeDemande === 'TELETRAVAIL' ? 'badge-sky' : 'badge-violet'}`} style={{ gap: '8px' }}>
+                        {d.typeDemande === 'TELETRAVAIL' ? <HomeIcon sx={{ fontSize: 16 }} /> : <EventIcon sx={{ fontSize: 16 }} />}
+                        {d.typeDemande === 'TELETRAVAIL' ? 'Télétravail' : (d.typeConge?.libelle || 'Congé')}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="text-sm">
+                        {d.dateDebut} <span className="text-tertiary">→</span> {d.dateFin}
+                      </div>
+                    </td>
+                    <td>{getStatusBadge(d.statut)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      {/* Recent Requests */}
-      <h2 className="section-title anime-apparition-bas delai-3" style={{ marginTop: '2rem', marginBottom: '1rem' }}>
-        Dernières demandes
-      </h2>
-      <div className="card anime-apparition-bas delai-3" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="demandes-list">
-          {dernieresDemandes.length === 0 && (
-            <div className="demande-item">
-              <div className="demande-info">
-                <div className="demande-type">Aucune demande récente</div>
+        {/* Sidebar: Quick Actions */}
+        <div className="flex flex-col gap-6">
+          <div className="card">
+            <h3 className="card-title mb-4">Actions rapides</h3>
+            <div className="flex flex-col gap-2">
+              <Link to="/employe/nouvelle-demande-conge" className="btn btn-secondary justify-between w-full">
+                <span>Demander un congé</span>
+                <EventIcon sx={{ fontSize: 18, opacity: 0.6 }} />
+              </Link>
+              <Link to="/employe/nouvelle-demande-teletravail" className="btn btn-secondary justify-between w-full">
+                <span>Demander du télétravail</span>
+                <HomeIcon sx={{ fontSize: 18, opacity: 0.6 }} />
+              </Link>
+              <Link to="/employe/mon-planning" className="btn btn-secondary justify-between w-full">
+                <span>Consulter mon planning</span>
+                <VisibilityIcon sx={{ fontSize: 18, opacity: 0.6 }} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 className="card-title mb-2">Mon équipe</h3>
+            <p className="text-sm text-tertiary mb-4">Retrouvez la présence de vos collègues aujourd'hui.</p>
+            <div className="flex items-center gap-3">
+              <div className="stat-icon" style={{ marginBottom: 0, background: 'var(--bg-muted)', width: '32px', height: '32px' }}>
+                <GroupsIcon sx={{ fontSize: 18 }} />
               </div>
+              <Link to="/employe/planning-equipe" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>Calendrier d'équipe</Link>
             </div>
-          )}
-
-          {dernieresDemandes.map((demande) => (
-            <div key={demande.id} className="demande-item">
-              <div className="demande-info">
-                <div className="demande-type">{demande.type}</div>
-                <div className="demande-dates">{demande.dates}</div>
-              </div>
-              <span className={`badge ${statusClass(demande.statutRaw)}`}>
-                {demande.statut}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="demandes-footer">
-          <Link to="/employe/mes-demandes" className="see-all-link">
-            Voir toutes mes demandes
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
+          </div>
         </div>
       </div>
-
-      {/* Animations */}
-      <style>{`
-        @keyframes rotation {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        .loading-spinner {
-          width: 40px;
-          height: 40px;
-          border: 3px solid var(--rose-200);
-          border-top-color: var(--rose-500);
-          border-radius: 50%;
-          animation: rotation 1s linear infinite;
-        }
-        .loading-container {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 400px;
-        }
-        .delai-1 { animation-delay: 0.1s; }
-        .delai-2 { animation-delay: 0.2s; }
-        .delai-3 { animation-delay: 0.3s; }
-        .anime-apparition-bas {
-          animation: apparitionBas 0.6s ease forwards;
-          opacity: 0;
-        }
-        @keyframes apparitionBas {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .stat-card::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 3px;
-          background: var(--stat-accent, var(--rose-500));
-          transform: scaleX(0);
-          transform-origin: left;
-          transition: transform 0.3s ease;
-        }
-        .stat-card:hover::before {
-          transform: scaleX(1);
-        }
-      `}</style>
     </div>
   );
 };
 
 export default DashboardEmploye;
-

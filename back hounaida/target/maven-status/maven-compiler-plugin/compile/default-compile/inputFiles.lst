@@ -1,7 +1,7 @@
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\config\CorsConfig.java
-C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\config\DataInitializer.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\config\SecurityConfig.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\AuthentificationController.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\ConfigurationAppController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\DemandeCongeController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\DemandeController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\DemandeSalleController.java
@@ -12,6 +12,7 @@ C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\NotificationController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\PermissionController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\PlanningController.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\PlanningMensuelController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\PosteTravailController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\ReservationController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\RoleController.java
@@ -22,6 +23,7 @@ C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Controllers\UserController.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\DemoApplication.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Entity\Authentification.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Entity\ConfigurationApp.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Entity\Demande.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Entity\DemandeConge.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Entity\DemandeSalle.java
@@ -41,6 +43,7 @@ C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Enum\StatutD
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Enum\TypeDemande.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Enum\TypeJour.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\AuthentificationRepository.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\ConfigurationAppRepository.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\DemandeCongeRepository.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\DemandeRepository.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\DemandeSalleRepository.java
@@ -57,6 +60,8 @@ C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\TypeCongeRepository.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\Repositories\UserRepository.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\AuthentificationService.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\ConfigurationAppService.java
+C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\DataInitializer.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\DemandeCongeService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\DemandeSalleService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\DemandeService.java
@@ -71,6 +76,5 @@ C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\Res
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\RoleService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\SalleService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\SoldeCongeService.java
-C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\SoldeService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\TypeCongeService.java
 C:\Users\911\login-app\back hounaida\src\main\java\com\example\demo\services\UserService.java

@@ -26,6 +26,9 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
     @Autowired
     private TypeCongeRepository typeCongeRepository;
 
+    @Autowired
+    private SoldeCongeService soldeCongeService;
+
     @Override
     public DemandeConge createDemande(DemandeConge demande, Long userId) {
         User user = userRepository.findById(userId)
@@ -57,6 +60,12 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
 
         if (hasOverlappingLeaveRequest(userId, demande.getDateDebut(), demande.getDateFin(), null)) {
             throw new RuntimeException("Demande de congé chevauchante détectée");
+        }
+
+        // Vérification du solde
+        double soldeRestant = soldeCongeService.getSoldeRestant(userId, typeCongeId);
+        if (requestedDays > soldeRestant) {
+            throw new RuntimeException("Solde insuffisant (" + soldeRestant + " jours restants) pour cette demande de " + requestedDays + " jours.");
         }
 
         demande.setUser(user);
@@ -116,6 +125,14 @@ public class DemandeCongeService extends DemandeService<DemandeConge> {
 
         demande.setCommentaire(commentaire);
         demande.valider();
+        
+        // Déduction du solde
+        soldeCongeService.deduireSolde(
+            demande.getUser().getId(), 
+            demande.getTypeConge().getId(), 
+            demande.calculerDuree()
+        );
+
         demandeCongeRepository.save(demande);
         notificationService.sendDemandeValidatedNotification(demande);
     }

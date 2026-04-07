@@ -1,17 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import chefService from '../../services/chefService';
 
 export const CalendrierEquipe = () => {
-  const [currentDate, setCurrentDate] = useState(new Date(2024, 2, 1));
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const monthNames = ['Janvier', 'Fevrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Aout', 'Septembre', 'Octobre', 'Novembre', 'Decembre'];
-  const dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-
-  const employees = [
-    { id: 1, nom: 'Marie Dupont', color: '#5f6cff' },
-    { id: 2, nom: 'Jean Martin', color: '#8b5cf6' },
-    { id: 3, nom: 'Sophie Bernard', color: '#4caf50' },
-    { id: 4, nom: 'Pierre Durand', color: '#f57c00' },
-  ];
+  useEffect(() => {
+    const loadEmployees = async () => {
+      try {
+        setLoading(true);
+        const data = await chefService.getAllUsers();
+        // Attribuer des couleurs aux employés pour le calendrier
+        const colors = ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+        const mappedEmployees = data.map((emp, idx) => ({
+          id: emp.id,
+          nom: `${emp.prenom} ${emp.nom}`,
+          color: colors[idx % colors.length]
+        }));
+        setEmployees(mappedEmployees);
+      } catch (err) {
+        console.error('Erreur lors du chargement des employés:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadEmployees();
+  }, []);
 
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
@@ -41,15 +56,19 @@ export const CalendrierEquipe = () => {
 
   const days = getDaysInMonth(currentDate);
 
+  const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  const dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
   const getPresenceForDay = (day) => {
+    // Dans une version complète, on filtrerait les demandes VALIDEE pour ce jour
     const dayOfWeek = day.getDay();
     const dateNum = day.getDate();
-    return [
-      { employeeId: 1, mode: dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : 'presentiel' },
-      { employeeId: 2, mode: dateNum % 3 === 0 ? 'teletravail' : 'presentiel' },
-      { employeeId: 3, mode: dateNum % 2 === 0 ? 'presentiel' : 'teletravail' },
-      { employeeId: 4, mode: dateNum % 4 === 0 ? 'conge' : 'presentiel' },
-    ];
+    
+    // Fallback visuel pour démonstration (sera remplacé par les données réelles de la DB)
+    return employees.map((emp, index) => ({
+      employeeId: emp.id,
+      mode: dayOfWeek === 0 || dayOfWeek === 6 ? 'weekend' : (index % 2 === 0 ? 'presentiel' : 'teletravail')
+    }));
   };
 
   const getModeStyle = (mode) => {

@@ -1,4 +1,38 @@
 import React, { useState, useEffect } from 'react';
+import { 
+  Box, 
+  Typography, 
+  Paper, 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableContainer, 
+  TableHead, 
+  TableRow, 
+  Avatar, 
+  Chip, 
+  Button, 
+  TextField, 
+  Tabs, 
+  Tab, 
+  IconButton, 
+  Tooltip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  CircularProgress,
+  Alert,
+  Fade,
+  InputAdornment
+} from '@mui/material';
+import { 
+  CheckCircle as CheckCircleIcon, 
+  Cancel as CancelIcon, 
+  Search as SearchIcon,
+  Event as EventIcon,
+  Timer as TimerIcon
+} from '@mui/icons-material';
 import { useAuthStore } from '../../store/authStore';
 import chefService from '../../services/chefService';
 
@@ -16,36 +50,33 @@ export const DemandesAValider = () => {
   const [commentaire, setCommentaire] = useState('');
   const [processing, setProcessing] = useState(false);
 
-  // Initialize user from localStorage or Zustand store
+  // Initialize user
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     if (storedUser) {
       try {
-        const parsedUser = JSON.parse(storedUser);
-        setUtilisateur(parsedUser);
+        setUtilisateur(JSON.parse(storedUser));
       } catch (e) {
-        console.error('Error parsing user from localStorage:', e);
+        console.error('Error parsing user:', e);
       }
     } else if (storeUtilisateur) {
       setUtilisateur(storeUtilisateur);
     }
   }, [storeUtilisateur]);
 
-  // Fetch data when user is loaded
+  // Fetch data
   useEffect(() => {
     if (utilisateur && utilisateur.id) {
       fetchDemandes();
     }
   }, [utilisateur]);
 
-  // Format date for display
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR');
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
-  // Map backend status to display status
   const mapStatut = (statut) => {
     if (!statut) return 'En attente';
     const statuts = {
@@ -57,91 +88,64 @@ export const DemandesAValider = () => {
     return statuts[statut] || statut;
   };
 
-  // Fetch pending requests from backend - filtered by chef's team
   const fetchDemandes = async () => {
     if (!utilisateur || !utilisateur.id) return;
-    
     try {
       setLoading(true);
       setError(null);
-      
       const chefId = utilisateur.id;
+      const response = await chefService.getPendingDemandes(chefId);
       
-      // Fetch pending requests from the chef's team
-      const pendingResponse = await chefService.getPendingDemandes(chefId);
-      const demandesConge = pendingResponse?.conge || [];
-      const demandesTeletravail = pendingResponse?.teletravail || [];
+      const demandesConge = response?.conge || [];
+      const demandesTeletravail = response?.teletravail || [];
       
-      // Combine and format the requests
       const allDemandes = [
         ...demandesConge.map(d => ({
           id: d.id,
-          typeId: d.id,
           type: 'CONGE',
           typeLabel: d.typeConge?.libelle || 'Congé',
-          employe: d.user ? `${d.user.prenom || ''} ${d.user.nom || ''}`.trim() : 'Unknown',
+          employe: d.user ? `${d.user.prenom || ''} ${d.user.nom || ''}`.trim() : 'Inconnu',
           email: d.user?.email || '',
-          dateDebut: d.dateDebut ? formatDate(d.dateDebut) : '',
-          dateFin: d.dateFin ? formatDate(d.dateFin) : '',
+          dateDebut: d.dateDebut,
+          dateFin: d.dateFin,
           jours: d.nombreJours || 0,
           motif: d.motif || '',
-          dateDemande: d.dateCreation ? formatDate(d.dateCreation) : '',
+          dateDemande: d.dateCreation,
           statut: mapStatut(d.statut),
-          urgent: d.urgent || false,
-          justificatif: d.justificatif || null,
-          originalData: d
+          urgent: d.urgent || false
         })),
         ...demandesTeletravail.map(d => ({
           id: d.id,
-          typeId: d.id,
           type: 'TELETRAVAIL',
           typeLabel: 'Télétravail',
-          employe: d.user ? `${d.user.prenom || ''} ${d.user.nom || ''}`.trim() : 'Unknown',
+          employe: d.user ? `${d.user.prenom || ''} ${d.user.nom || ''}`.trim() : 'Inconnu',
           email: d.user?.email || '',
-          dateDebut: d.dateDebut ? formatDate(d.dateDebut) : '',
-          dateFin: d.dateFin ? formatDate(d.dateFin) : '',
+          dateDebut: d.dateDebut,
+          dateFin: d.dateFin,
           jours: d.nombreJours || 0,
           motif: d.motif || '',
-          dateDemande: d.dateCreation ? formatDate(d.dateCreation) : '',
+          dateDemande: d.dateCreation,
           statut: mapStatut(d.statut),
-          urgent: d.urgent || false,
-          justificatif: null,
-          originalData: d
+          urgent: d.urgent || false
         }))
       ];
       
       setDemandes(allDemandes);
     } catch (err) {
-      console.error('Error fetching demandes:', err);
-      setError('Erreur lors du chargement des demandes: ' + (err.message || 'Erreur inconnue'));
-      setDemandes([]);
+      setError('Erreur lors du chargement des demandes');
     } finally {
       setLoading(false);
     }
   };
 
   const filteredDemandes = demandes.filter((d) => {
-    const matchesSearch = d.employe.toLowerCase().includes(searchTerm.toLowerCase()) || d.typeLabel.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = d.employe.toLowerCase().includes(searchTerm.toLowerCase());
     if (tabValue === 0) return matchesSearch;
     if (tabValue === 1) return matchesSearch && d.statut === 'En attente';
     if (tabValue === 2) return matchesSearch && d.statut === 'Validé';
     if (tabValue === 3) return matchesSearch && d.statut === 'Refusé';
     return matchesSearch;
   });
-
-  const stats = { 
-    total: demandes.length, 
-    enAttente: demandes.filter(d => d.statut === 'En attente').length, 
-    urgent: demandes.filter(d => d.urgent && d.statut === 'En attente').length, 
-    validees: demandes.filter(d => d.statut === 'Validé').length 
-  };
-
-  const getStatusClass = (statut) => {
-    if (statut === 'Validé') return 'valide';
-    if (statut === 'En attente') return 'attente';
-    if (statut === 'Refusé') return 'refuse';
-    return '';
-  };
 
   const handleValidation = (action, demande) => {
     setActionType(action);
@@ -152,223 +156,253 @@ export const DemandesAValider = () => {
 
   const submitValidation = async () => {
     if (!selectedDemande) return;
-
     setProcessing(true);
     try {
       const isConge = selectedDemande.type === 'CONGE';
-      const service = isConge ? {
-        approve: (id, comm) => chefService.approveConge(id, comm),
-        reject: (id, comm) => chefService.rejectConge(id, comm),
-        cancel: (id) => chefService.cancelConge(id)
-      } : {
-        approve: (id, comm) => chefService.approveTeletravail(id, comm),
-        reject: (id, comm) => chefService.rejectTeletravail(id, comm),
-        cancel: (id) => chefService.cancelTeletravail(id)
-      };
-      
       if (actionType === 'valider') {
-        await service.approve(selectedDemande.id, commentaire || 'Validée');
-      } else if (actionType === 'refuser') {
-        if (!commentaire || commentaire.trim() === '') {
-          setError('Veuillez fournir un motif de refus');
-          setProcessing(false);
-          return;
-        }
-        await service.reject(selectedDemande.id, commentaire);
-      } else if (actionType === 'annuler') {
-        await service.cancel(selectedDemande.id);
+        isConge ? await chefService.approveConge(selectedDemande.id, commentaire) 
+                : await chefService.approveTeletravail(selectedDemande.id, commentaire);
+      } else {
+        if (!commentaire.trim()) { setError('Un motif est obligatoire pour un refus'); setProcessing(false); return; }
+        isConge ? await chefService.rejectConge(selectedDemande.id, commentaire) 
+                : await chefService.rejectTeletravail(selectedDemande.id, commentaire);
       }
-      
-      // Refresh the list
       await fetchDemandes();
       setOpenValidation(false);
-      setSelectedDemande(null);
-      setCommentaire('');
     } catch (err) {
-      console.error('Error processing demande:', err);
-      setError('Erreur lors du traitement de la demande: ' + (err.message || 'Erreur inconnue'));
+      setError('Erreur lors du traitement de la demande');
     } finally {
       setProcessing(false);
     }
   };
 
+  const stats = {
+    pending: demandes.filter(d => d.statut === 'En attente').length,
+    urgent: demandes.filter(d => d.urgent && d.statut === 'En attente').length
+  };
+
   return (
-    <div className="table-page">
-      <div className="page-header">
-        <h1>Demandes à valider</h1>
-        <p className="subtitle">Gérez les demandes de congés et télétravail de votre équipe</p>
-      </div>
-
-      {error && <div className="alert alert-danger">{error}</div>}
-
-      <div className="stats-row">
-        <div className="stat-card" style={{ '--stat-color': '#f05b7f' }}><div className="stat-value">{stats.total}</div><div className="stat-label">Total</div></div>
-        <div className="stat-card" style={{ '--stat-color': '#1f2a44' }}><div className="stat-value">{stats.enAttente}</div><div className="stat-label">En attente</div></div>
-        <div className="stat-card" style={{ '--stat-color': '#ef4444' }}><div className="stat-value">{stats.urgent}</div><div className="stat-label">Urgents</div></div>
-        <div className="stat-card" style={{ '--stat-color': '#10b981' }}><div className="stat-value">{stats.validees}</div><div className="stat-label">Validés</div></div>
-      </div>
-
-      {stats.urgent > 0 && <div className="alert alert-warning">Vous avez {stats.urgent} demande(s) urgente(s) à traiter rapidement</div>}
-
-      <div className="card toolbar-card">
-        <div className="tabs">
-          {['Toutes', 'En attente', 'Validés', 'Refusées'].map((tab, index) => (
-            <button key={tab} className={`tab ${tabValue === index ? 'active' : ''}`} onClick={() => setTabValue(index)}>{tab}</button>
-          ))}
-        </div>
-        <div className="search-box">
-          <input type="text" placeholder="Rechercher..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="search-input" />
-        </div>
-      </div>
-
-      <div className="card table-card">
-        {loading ? (
-          <div style={{ padding: '2rem', textAlign: 'center' }}>Chargement des demandes...</div>
-        ) : filteredDemandes.length === 0 ? (
-          <div style={{ padding: '2rem', textAlign: 'center' }}>Aucune demande trouvée</div>
-        ) : (
-          <table className="data-table">
-            <thead><tr><th>Employé</th><th>Type</th><th>Période</th><th>Jours</th><th>Date demande</th><th>Statut</th><th></th></tr></thead>
-            <tbody>
-              {filteredDemandes.map((demande) => (
-                <tr key={demande.id}>
-                  <td>
-                    <div className="user-cell">
-                      <div className="user-avatar">{demande.employe.charAt(0)}</div>
-                      <div className="user-info">
-                        <div className="user-name">{demande.employe} {demande.urgent && <span className="urgent-badge">URGENT</span>}</div>
-                        <div className="user-email">{demande.email}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td><span className="type-badge">{demande.typeLabel}</span></td>
-                  <td>{demande.dateDebut} → {demande.dateFin}</td>
-                  <td><span className="jours-badge">{demande.jours}j</span></td>
-                  <td>{demande.dateDemande}</td>
-                  <td><span className={`statut-badge ${getStatusClass(demande.statut)}`}>{demande.statut}</span></td>
-                  <td>
-                    {demande.statut === 'En attente' && (
-                      <div className="action-buttons">
-                        <button className="action-btn success" onClick={() => handleValidation('valider', demande)}>Valider</button>
-                        <button className="action-btn danger" onClick={() => handleValidation('refuser', demande)}>Refuser</button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {openValidation && (
-        <div className="modal-overlay" onClick={() => !processing && setOpenValidation(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{actionType === 'valider' ? 'Valider la demande' : 'Refuser la demande'}</h3>
-              <button className="close-btn" onClick={() => !processing && setOpenValidation(false)} disabled={processing}>X</button>
-            </div>
-            <div className="modal-body">
-              <p>Êtes-vous sûr de vouloir {actionType === 'valider' ? 'valider' : 'refuser'} la demande de {selectedDemande?.employe} ?</p>
-              <div className="form-group">
-                <label>Commentaire {actionType === 'refuser' ? '(obligatoire)' : '(optionnel)'}</label>
-                <textarea 
-                  className="form-input" 
-                  rows="3"
-                  value={commentaire}
-                  onChange={(e) => setCommentaire(e.target.value)}
-                  disabled={processing}
-                ></textarea>
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn-secondary" onClick={() => setOpenValidation(false)} disabled={processing}>Annuler</button>
-              <button 
-                className={actionType === 'valider' ? 'btn-success' : 'btn-danger'} 
-                onClick={submitValidation}
-                disabled={processing}
-              >
-                {processing ? 'Traitement...' : (actionType === 'valider' ? 'Valider' : 'Refuser')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <style>{`
-        .table-page { max-width: 1200px; margin: 0 auto; }
-        .page-header { margin-bottom: 2rem; }
-        .page-header h1 { font-size: 2rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, #f05b7f, #f28c4b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-        .subtitle { color: #6b7280; }
+    <Box sx={{ p: 4, maxWidth: 1400, mx: 'auto' }} className="animate-fade-in">
+      <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Box>
+          <Typography variant="h4" fontWeight={800} gutterBottom sx={{ letterSpacing: '-0.02em' }}>
+            Validation des Demandes
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Gérez les congés et le télétravail de votre équipe
+          </Typography>
+        </Box>
         
-        .alert { padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem; }
-        .alert-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #dc2626; }
-        .alert-warning { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #dc2626; }
+        {stats.urgent > 0 && (
+          <Alert severity="warning" icon={<TimerIcon fontSize="inherit" />} sx={{ borderRadius: 3, fontWeight: 600 }}>
+            {stats.urgent} demande{stats.urgent > 1 ? 's' : ''} urgente{stats.urgent > 1 ? 's' : ''} en attente !
+          </Alert>
+        )}
+      </Box>
 
-        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .stat-card { padding: 1.5rem; text-align: center; border-radius: 16px; background: white; border: 1px solid #e5e7eb; }
-        .stat-value { font-size: 2rem; font-weight: 700; color: var(--stat-color); }
-        .stat-label { font-size: 0.9rem; color: #6b7280; }
+      {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
 
-        .toolbar-card { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
-        .tabs { display: flex; gap: 0.5rem; }
-        .tab { padding: 0.5rem 1rem; border: none; background: transparent; color: #6b7280; border-radius: 8px; cursor: pointer; font-weight: 500; }
-        .tab:hover { background: #f3f4f6; }
-        .tab.active { background: linear-gradient(135deg, #f05b7f, #f28c4b); color: white; }
-        .search-box { padding: 0.5rem 1rem; background: white; border: 1px solid #e5e7eb; border-radius: 10px; }
-        .search-input { border: none; background: transparent; color: #111827; outline: none; width: 200px; }
+      <Paper sx={{ borderRadius: 4, overflow: 'hidden', border: '1px solid', borderColor: 'divider', boxShadow: 'var(--shadow-premium)' }}>
+        <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+          <Tabs 
+            value={tabValue} 
+            onChange={(e, v) => setTabValue(v)}
+            sx={{ 
+              '& .MuiTab-root': { fontWeight: 600, minWidth: 100, borderRadius: 2, textTransform: 'none' },
+              '& .Mui-selected': { color: 'var(--color-primary)' }
+            }}
+          >
+            <Tab label={`Toutes (${demandes.length})`} />
+            <Tab label="En attente" />
+            <Tab label="Validées" />
+            <Tab label="Refusées" />
+          </Tabs>
 
-        .data-table { width: 100%; border-collapse: collapse; }
-        .data-table th { text-align: left; padding: 1rem; font-weight: 600; color: #6b7280; border-bottom: 1px solid #e5e7eb; }
-        .data-table td { padding: 1rem; border-bottom: 1px solid #e5e7eb; }
-        .data-table tr:hover { background: #f9fafb; }
+          <TextField
+            placeholder="Rechercher un employé..."
+            size="small"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" color="action" />
+                </InputAdornment>
+              ),
+            }}
+            sx={{ width: 300, '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+          />
+        </Box>
 
-        .user-cell { display: flex; align-items: center; gap: 0.75rem; }
-        .user-avatar { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #f05b7f, #f28c4b); display: flex; align-items: center; justify-content: center; font-weight: 600; color: white; }
-        .user-name { font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
-        .user-email { font-size: 0.8rem; color: #6b7280; }
-        .urgent-badge { font-size: 0.65rem; background: #ef4444; color: white; padding: 0.15rem 0.4rem; border-radius: 4px; font-weight: 600; }
+        <TableContainer>
+          <Table sx={{ minWidth: 800 }}>
+            <TableHead sx={{ bgcolor: 'var(--bg-subtle)' }}>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>EMPLOYÉ</TableCell>
+                <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>TYPE</TableCell>
+                <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>PÉRIODE</TableCell>
+                <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>STATUT</TableCell>
+                <TableCell align="center" sx={{ fontWeight: 700, color: 'text.secondary' }}>ACTIONS</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} align="center" sx={{ py: 10 }}>
+                    <CircularProgress size={32} />
+                    <Typography variant="body2" sx={{ mt: 2, color: 'text.secondary' }}>Chargement des données...</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : filteredDemandes.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} align="center" sx={{ py: 10 }}>
+                    <Typography variant="body1" color="text.secondary">Aucune demande trouvée.</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredDemandes.map((d) => (
+                  <TableRow key={`${d.type}-${d.id}`} hover sx={{ '&:last-child td': { border: 0 } }}>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        <Avatar 
+                          sx={{ 
+                            bgcolor: d.type === 'CONGE' ? 'var(--color-primary-light)' : 'var(--color-info)',
+                            fontWeight: 700,
+                            borderRadius: '12px'
+                          }}
+                        >
+                          {d.employe.charAt(0)}
+                        </Avatar>
+                        <Box>
+                          <Typography variant="subtitle2" fontWeight={700}>{d.employe}</Typography>
+                          <Typography variant="caption" color="text.secondary">{d.email}</Typography>
+                        </Box>
+                      </Box>
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Chip 
+                          label={d.typeLabel} 
+                          size="small" 
+                          variant="outlined"
+                          sx={{ 
+                            fontWeight: 600, 
+                            borderColor: d.type === 'CONGE' ? 'rgba(124, 58, 237, 0.2)' : 'rgba(14, 165, 233, 0.2)',
+                            color: d.type === 'CONGE' ? '#7c3aed' : '#0ea5e9'
+                          }} 
+                        />
+                        {d.urgent && (
+                          <Chip label="Urgent" size="small" color="error" variant="filled" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800 }} />
+                        )}
+                      </Box>
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <EventIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+                        <Box>
+                          <Typography variant="body2" fontWeight={600}>
+                            Du {formatDate(d.dateDebut)} au {formatDate(d.dateFin)}
+                          </Typography>
+                          <Typography variant="caption" color="text.tertiary">
+                            Durée : {d.jours} jour{d.jours > 1 ? 's' : ''}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </TableCell>
+                    <TableCell>
+                      <Chip 
+                        label={d.statut} 
+                        size="small"
+                        sx={{ 
+                          fontWeight: 700,
+                          bgcolor: d.statut === 'Validé' ? 'success.light' : d.statut === 'Refusé' ? 'error.light' : 'warning.light',
+                          color: d.statut === 'Validé' ? 'success.dark' : d.statut === 'Refusé' ? 'error.dark' : 'warning.dark',
+                          opacity: 0.9
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      {d.statut === 'En attente' ? (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1 }}>
+                          <Tooltip title="Accepter la demande">
+                            <Button 
+                              size="small" 
+                              variant="contained" 
+                              color="success"
+                              onClick={() => handleValidation('valider', d)}
+                              sx={{ px: 2, borderRadius: 2, fontSize: '0.75rem', fontWeight: 700 }}
+                            >
+                              Accepter
+                            </Button>
+                          </Tooltip>
+                          <Tooltip title="Refuser la demande">
+                            <Button 
+                              size="small" 
+                              variant="outlined" 
+                              color="error"
+                              onClick={() => handleValidation('refuser', d)}
+                              sx={{ px: 2, borderRadius: 2, fontSize: '0.75rem', fontWeight: 700 }}
+                            >
+                              Refuser
+                            </Button>
+                          </Tooltip>
+                        </Box>
+                      ) : (
+                        <Typography variant="caption" sx={{ fontStyle: 'italic', color: 'text.disabled' }}>
+                          Demande traitée
+                        </Typography>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Paper>
 
-        .type-badge { padding: 0.3rem 0.75rem; background: #f3f4f6; border-radius: 20px; font-size: 0.85rem; }
-        .jours-badge { padding: 0.25rem 0.75rem; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 20px; font-size: 0.85rem; }
-
-        .statut-badge { padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 500; }
-        .statut-badge.valide { background: rgba(16, 185, 129, 0.15); color: #059669; }
-        .statut-badge.attente { background: rgba(245, 158, 11, 0.15); color: #d97706; }
-        .statut-badge.refuse { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
-
-        .action-buttons { display: flex; gap: 0.5rem; }
-        .action-btn { padding: 0.4rem 0.75rem; border-radius: 8px; border: none; cursor: pointer; font-size: 0.85rem; font-weight: 500; }
-        .action-btn.success { background: rgba(16, 185, 129, 0.15); color: #059669; }
-        .action-btn.success:hover { background: #10b981; color: white; }
-        .action-btn.danger { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
-        .action-btn.danger:hover { background: #ef4444; color: white; }
-
-        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-        .modal { background: white; border-radius: 16px; width: 90%; max-width: 450px; }
-        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 1.5rem; border-bottom: 1px solid #e5e7eb; }
-        .modal-header h3 { margin: 0; }
-        .close-btn { background: none; border: none; font-size: 1.25rem; cursor: pointer; color: #6b7280; }
-        .modal-body { padding: 1.5rem; }
-        .modal-body p { margin-bottom: 1rem; }
-        .modal-footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1.5rem; border-top: 1px solid #e5e7eb; }
-
-        .form-group { margin-bottom: 1rem; }
-        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
-        .form-input { width: 100%; padding: 0.75rem; border-radius: 8px; border: 1px solid #e5e7eb; background: #f9fafb; color: #111827; box-sizing: border-box; }
-
-        .btn-secondary { background: #f3f4f6; border: 1px solid #e5e7eb; color: #111827; padding: 0.6rem 1.25rem; border-radius: 8px; cursor: pointer; }
-        .btn-success { background: #10b981; border: none; color: white; padding: 0.6rem 1.25rem; border-radius: 8px; cursor: pointer; }
-        .btn-danger { background: #ef4444; border: none; color: white; padding: 0.6rem 1.25rem; border-radius: 8px; cursor: pointer; }
-        .btn-secondary:disabled, .btn-success:disabled, .btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
-
-        @media (max-width: 768px) {
-          .stats-row { grid-template-columns: repeat(2, 1fr); }
-          .toolbar-card { flex-direction: column; align-items: stretch; }
-          .tabs { flex-wrap: wrap; }
-        }
-      `}</style>
-    </div>
+      {/* Validation Dialog */}
+      <Dialog 
+        open={openValidation} 
+        onClose={() => setOpenValidation(false)}
+        PaperProps={{ sx: { borderRadius: 4, p: 1, minWidth: 400 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 800 }}>
+          {actionType === 'valider' ? 'Approuver la demande' : 'Refuser la demande'}
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Employé : <strong>{selectedDemande?.employe}</strong><br/>
+            Type : <strong>{selectedDemande?.typeLabel}</strong>
+          </Typography>
+          <TextField
+            autoFocus
+            fullWidth
+            multiline
+            rows={3}
+            label={actionType === 'valider' ? "Message d'accompagnement (optionnel)" : "Motif du refus (obligatoire)"}
+            placeholder="..."
+            value={commentaire}
+            onChange={(e) => setCommentaire(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 2, gap: 1 }}>
+          <Button onClick={() => setOpenValidation(false)} color="inherit" variant="text" sx={{ fontWeight: 600 }}>
+            Annuler
+          </Button>
+          <Button 
+            onClick={submitValidation} 
+            disabled={processing}
+            variant="contained" 
+            color={actionType === 'valider' ? "success" : "error"}
+            sx={{ px: 4, borderRadius: 2, fontWeight: 700 }}
+          >
+            {processing ? <CircularProgress size={20} color="inherit" /> : 'Confirmer'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 };
 

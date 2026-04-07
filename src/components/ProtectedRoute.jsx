@@ -1,40 +1,50 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import authService from '../services/authService';
+import { useAuthStore } from '../store/authStore';
 
+/**
+ * Composant de protection des routes par authentification et rôle.
+ * Garantit que l'utilisateur est connecté et possède le rôle requis.
+ */
 export const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   const location = useLocation();
-  const user = authService.getCurrentUser();
-  const isAuthenticated = authService.isAuthenticated();
+  const { utilisateur, isAuthenticated } = useAuthStore();
 
-  // Not authenticated - redirect to login
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
+  console.log(`[ProtectedRoute] Vérification: ${location.pathname}`, { 
+    isAuthenticated, 
+    role: utilisateur?.role,
+    allowed: allowedRoles 
+  });
+
+  // 1. Non authentifié -> Login
+  if (!isAuthenticated || !utilisateur) {
+    console.warn(`[ProtectedRoute] Accès refusé: non authentifié. Redirection vers /login`);
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // Get user role - backend returns: ADMIN, CHEF, EMPLOYE
-  const userRole = (user.role || '').toString().toUpperCase();
+  // 2. Récupération du rôle (normalisé en majuscules)
+  const userRole = (utilisateur.role || '').toString().toUpperCase();
 
-  // Check if route has role requirements
+  // 3. Vérification des permissions si des rôles sont spécifiés
   if (allowedRoles.length > 0) {
-    // Convert allowed roles to uppercase for comparison
     const upperAllowedRoles = allowedRoles.map(r => r.toUpperCase());
     const hasPermission = upperAllowedRoles.includes(userRole);
     
     if (!hasPermission) {
-      // Redirect to appropriate dashboard based on role
-      switch (userRole) {
-        case 'ADMIN':
-          return <Navigate to="/admin/dashboard" replace />;
-        case 'CHEF':
-          return <Navigate to="/chef/dashboard" replace />;
-        case 'EMPLOYE':
-        default:
-          return <Navigate to="/employe/dashboard" replace />;
-      }
+      console.error(`[ProtectedRoute] Permission insuffisante: ${userRole} n'est pas dans ${upperAllowedRoles}`);
+      
+      // Redirection intelligente vers le dashboard approprié au lieu de "EMPLOYE" par défaut
+      if (userRole === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
+      if (userRole === 'CHEF' || userRole === 'MANAGER') return <Navigate to="/chef/dashboard" replace />;
+      if (userRole === 'EMPLOYE' || userRole === 'USER') return <Navigate to="/employe/dashboard" replace />;
+      
+      // Si le rôle n'est toujours pas identifié, on sécurise en retournant au login
+      console.error(`[ProtectedRoute] Rôle inconnu ou non valide. Déconnexion par sécurité.`);
+      return <Navigate to="/login" replace />;
     }
   }
 
+  // Tout est OK
   return children;
 };
 

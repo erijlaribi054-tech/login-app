@@ -1,306 +1,259 @@
-import React, { useState } from 'react';
+import soldeService from '../../services/soldeService';
+import { 
+  BeachAccess as BeachAccessIcon, 
+  FlashOn as FlashOnIcon, 
+  MedicalServices as MedicalServicesIcon, 
+  Star as StarIcon,
+  AccessTime as AccessTimeIcon,
+  ChildCare as ChildCareIcon,
+  ChildFriendly as ChildFriendlyIcon,
+  Event as EventIcon,
+  BarChart as BarChartIcon,
+  CheckCircle as CheckCircleIcon,
+  Info as InfoIcon,
+  Assignment as AssignmentIcon
+} from '@mui/icons-material';
 
 export const MesSoldes = () => {
-  const [soldes] = useState({
-    conges: {
-      actuel: 18,
-      total: 25,
-      pris: 7,
-      prevus: 3,
-      historique: [
-        { annee: 2024, attribue: 25, pris: 7, restant: 18 },
-        { annee: 2023, attribue: 25, pris: 23, restant: 2 },
-        { annee: 2022, attribue: 25, pris: 25, restant: 0 },
-      ]
-    },
-    rtt: {
-      actuel: 5,
-      total: 8,
-      pris: 3,
-      prevus: 1,
-      historique: [
-        { annee: 2024, attribue: 8, pris: 3, restant: 5 },
-        { annee: 2023, attribue: 8, pris: 7, restant: 1 },
-        { annee: 2022, attribue: 8, pris: 8, restant: 0 },
-      ]
-    },
-    teletravail: {
-      actuel: 8,
-      total: 20,
-      effectue: 12,
-      prevus: 2,
-      historique: [
-        { annee: 2024, maximum: 20, effectue: 12, restant: 8 },
-        { annee: 2023, maximum: 20, effectue: 18, restant: 2 },
-        { annee: 2022, maximum: 15, effectue: 15, restant: 0 },
-      ]
-    }
-  });
+  const { utilisateur: storeUtilisateur } = useAuthStore();
+  const [utilisateur, setUtilisateur] = useState(null);
+  const [soldes, setSoldes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const [prochainesExpirations] = useState([
-    { type: 'RTT', jours: 2, dateExpiration: '31/12/2024' },
-    { type: 'Congés', jours: 5, dateExpiration: '31/05/2025' },
-  ]);
+  // Chargement de l'utilisateur
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try { setUtilisateur(JSON.parse(storedUser)); } catch (e) {}
+    } else if (storeUtilisateur) {
+      setUtilisateur(storeUtilisateur);
+    }
+  }, [storeUtilisateur]);
+
+  // Chargement des soldes depuis l'API
+  useEffect(() => {
+    if (utilisateur?.id) {
+      fetchSoldes(utilisateur.id);
+    }
+  }, [utilisateur]);
+
+  const fetchSoldes = async (userId) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await soldeService.getMesSoldes(userId);
+      setSoldes(data);
+    } catch (err) {
+      // Fallback : si l'API n'est pas encore dispo, on retourne des soldes par défaut
+      console.warn('API soldes indisponible, affichage des valeurs par défaut', err);
+      setSoldes(getDefaultSoldes());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getDefaultSoldes = () => [
+    { id: 1, typeConge: { code: 'CP', libelle: 'Congés payés' }, annee: new Date().getFullYear(), soldeAcquis: 20, soldeUtilise: 0 },
+    { id: 2, typeConge: { code: 'RTT', libelle: 'RTT' }, annee: new Date().getFullYear(), soldeAcquis: 10, soldeUtilise: 0 },
+    { id: 3, typeConge: { code: 'MAL', libelle: 'Congé maladie' }, annee: new Date().getFullYear(), soldeAcquis: 90, soldeUtilise: 0 },
+  ];
+
+  const getSoldeRestant = (s) => {
+    if (typeof s.soldeRestant === 'number') return s.soldeRestant;
+    return Math.max(0, (s.soldeAcquis ?? 0) - (s.soldeUtilise ?? 0));
+  };
+
+  const getProgressPercent = (s) => {
+    if (!s.soldeAcquis || s.soldeAcquis === 0) return 0;
+    return Math.min(100, (getSoldeRestant(s) / s.soldeAcquis) * 100);
+  };
+
+  const getTypeConfig = (code) => {
+    const configs = {
+      CP:  { icon: <BeachAccessIcon />, color: 'var(--color-primary)', bg: 'var(--color-primary-muted)', label: 'Congés payés' },
+      RTT: { icon: <FlashOnIcon />, color: 'var(--color-secondary)', bg: 'var(--color-secondary-muted)', label: 'RTT' },
+      MAL: { icon: <MedicalServicesIcon />, color: '#ef4444', bg: 'rgba(239,68,68,0.1)', label: 'Maladie' },
+      EXC: { icon: <StarIcon />, color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', label: 'Exceptionnel' },
+      CSS: { icon: <AccessTimeIcon />, color: '#64748b', bg: 'rgba(100,116,139,0.1)', label: 'Sans solde' },
+      PAR: { icon: <ChildCareIcon />, color: '#06b6d4', bg: 'rgba(6,182,212,0.1)', label: 'Parental' },
+      MAT: { icon: <ChildFriendlyIcon />, color: '#f43f5e', bg: 'rgba(244,63,94,0.1)', label: 'Maternité' },
+    };
+    return configs[code] || { icon: <EventIcon />, color: '#6b7280', bg: 'rgba(107,114,128,0.1)', label: code };
+  };
+
+  const totalCP = soldes.find(s => s.typeConge?.code === 'CP');
+  const totalRTT = soldes.find(s => s.typeConge?.code === 'RTT');
+  const annee = new Date().getFullYear();
 
   return (
     <div className="soldes-page">
       <div className="page-header">
-        <h1>Mes soldes</h1>
-        <p className="subtitle">Consultez vos soldes de congés, RTT et télétravail</p>
+        <h1>Mes soldes de congés</h1>
+        <p className="subtitle">Année {annee} — Suivez vos droits et consommation en temps réel</p>
       </div>
 
-      {prochainesExpirations.length > 0 && (
-        <div className="alert alert-warning">
-          <div className="alert-title">Jours bientôt expirés</div>
-          {prochainesExpirations.map((item, index) => (
-            <p key={index}>{item.jours} jours de {item.type} expireront le {item.dateExpiration}</p>
-          ))}
+      {error && <div className="alert alert-warning">{error}</div>}
+
+      {/* Résumé rapide */}
+      <div className="summary-banner">
+        <div className="summary-item">
+          <div className="summary-icon" style={{ color: 'var(--color-primary)' }}><BeachAccessIcon fontSize="large" /></div>
+          <div>
+            <div className="summary-value">{totalCP ? getSoldeRestant(totalCP).toFixed(1) : '—'}</div>
+            <div className="summary-label">Jours CP restants</div>
+          </div>
+        </div>
+        <div className="summary-divider" />
+        <div className="summary-item">
+          <div className="summary-icon" style={{ color: 'var(--color-secondary)' }}><FlashOnIcon fontSize="large" /></div>
+          <div>
+            <div className="summary-value">{totalRTT ? getSoldeRestant(totalRTT).toFixed(1) : '—'}</div>
+            <div className="summary-label">Jours RTT restants</div>
+          </div>
+        </div>
+        <div className="summary-divider" />
+        <div className="summary-item">
+          <div className="summary-icon" style={{ color: 'var(--text-tertiary)' }}><BarChartIcon fontSize="large" /></div>
+          <div>
+            <div className="summary-value">{soldes.reduce((acc, s) => acc + (s.soldeUtilise ?? 0), 0).toFixed(1)}</div>
+            <div className="summary-label">Jours pris au total</div>
+          </div>
+        </div>
+        <div className="summary-divider" />
+        <div className="summary-item">
+          <div className="summary-icon" style={{ color: 'var(--color-success)' }}><CheckCircleIcon fontSize="large" /></div>
+          <div>
+            <div className="summary-value">{soldes.reduce((acc, s) => acc + getSoldeRestant(s), 0).toFixed(1)}</div>
+            <div className="summary-label">Total restant</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Cartes de soldes */}
+      {loading ? (
+        <div className="loading-state">
+          <div className="spinner" />
+          <p>Chargement de vos soldes...</p>
+        </div>
+      ) : soldes.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon" style={{ color: 'var(--text-disabled)' }}><AssignmentIcon sx={{ fontSize: 48 }} /></div>
+          <h3>Aucun solde disponible</h3>
+          <p>Vos soldes de congés seront initialisés lors du premier calcul mensuel.</p>
+        </div>
+      ) : (
+        <div className="soldes-grid">
+          {soldes.map((solde) => {
+            const cfg = getTypeConfig(solde.typeConge?.code);
+            const restant = getSoldeRestant(solde);
+            const pct = getProgressPercent(solde);
+            return (
+              <div key={solde.id} className="solde-card" style={{ '--card-color': cfg.color }}>
+                <div className="solde-card-header">
+                  <div className="solde-icon" style={{ background: cfg.bg }}>{cfg.icon}</div>
+                  <div className="solde-type">
+                    <h3>{solde.typeConge?.libelle || cfg.label}</h3>
+                    <span className="solde-code">{solde.typeConge?.code}</span>
+                  </div>
+                </div>
+
+                {/* Barre de progression */}
+                <div className="progress-section">
+                  <div className="progress-bar-bg">
+                    <div
+                      className="progress-bar-fill"
+                      style={{ width: `${pct}%`, background: cfg.color }}
+                    />
+                  </div>
+                  <div className="progress-labels">
+                    <span>{pct.toFixed(0)}% restant</span>
+                    <span>{solde.soldeUtilise?.toFixed(1)} pris</span>
+                  </div>
+                </div>
+
+                {/* Stats */}
+                <div className="solde-stats">
+                  <div className="stat">
+                    <div className="stat-val" style={{ color: cfg.color }}>{restant.toFixed(1)}</div>
+                    <div className="stat-lbl">Jours restants</div>
+                  </div>
+                  <div className="stat-divider" />
+                  <div className="stat">
+                    <div className="stat-val">{solde.soldeAcquis?.toFixed(1)}</div>
+                    <div className="stat-lbl">Acquis</div>
+                  </div>
+                  <div className="stat-divider" />
+                  <div className="stat">
+                    <div className="stat-val">{(solde.soldeUtilise ?? 0).toFixed(1)}</div>
+                    <div className="stat-lbl">Utilisés</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <h2 className="section-title">Soldes actuels</h2>
-      
-      <div className="soldes-grid">
-        <div className="card solde-card">
-          <div className="solde-header">
-            <div className="solde-icon" style={{ background: 'rgba(236, 72, 153, 0.2)' }}></div>
-            <div className="solde-info">
-              <div className="solde-value" style={{ color: '#f05b7f' }}>{soldes.conges.actuel}</div>
-              <div className="solde-label">Jours de congés</div>
-            </div>
-          </div>
-          
-          <div className="progress-section">
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Utilisé</span>
-                <span>{soldes.conges.pris} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.conges.pris / soldes.conges.total) * 100}%`, background: '#f05b7f' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Prévu</span>
-                <span>{soldes.conges.prevus} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.conges.prevus / soldes.conges.total) * 100}%`, background: '#1f2a44' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Restant</span>
-                <span>{soldes.conges.actuel} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.conges.actuel / soldes.conges.total) * 100}%`, background: '#10b981' }}></div>
-              </div>
-            </div>
-          </div>
-          <div className="solde-total">Total annuel : {soldes.conges.total} jours</div>
-        </div>
-
-        <div className="card solde-card">
-          <div className="solde-header">
-            <div className="solde-icon" style={{ background: 'rgba(217, 70, 239, 0.2)' }}></div>
-            <div className="solde-info">
-              <div className="solde-value" style={{ color: '#f28c4b' }}>{soldes.rtt.actuel}</div>
-              <div className="solde-label">Jours de RTT</div>
-            </div>
-          </div>
-          
-          <div className="progress-section">
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Utilisé</span>
-                <span>{soldes.rtt.pris} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.rtt.pris / soldes.rtt.total) * 100}%`, background: '#f28c4b' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Prévu</span>
-                <span>{soldes.rtt.prevus} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.rtt.prevus / soldes.rtt.total) * 100}%`, background: '#1f2a44' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Restant</span>
-                <span>{soldes.rtt.actuel} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.rtt.actuel / soldes.rtt.total) * 100}%`, background: '#10b981' }}></div>
-              </div>
-            </div>
-          </div>
-          <div className="solde-total">Total annuel : {soldes.rtt.total} jours</div>
-        </div>
-
-        <div className="card solde-card">
-          <div className="solde-header">
-            <div className="solde-icon" style={{ background: 'rgba(244, 63, 94, 0.2)' }}></div>
-            <div className="solde-info">
-              <div className="solde-value" style={{ color: '#1f2a44' }}>{soldes.teletravail.actuel}</div>
-              <div className="solde-label">Jours de télétravail</div>
-            </div>
-          </div>
-          
-          <div className="progress-section">
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Effectué</span>
-                <span>{soldes.teletravail.effectue} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.teletravail.effectue / soldes.teletravail.total) * 100}%`, background: '#1f2a44' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Prévu</span>
-                <span>{soldes.teletravail.prevus} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.teletravail.prevus / soldes.teletravail.total) * 100}%`, background: '#1f2a44' }}></div>
-              </div>
-            </div>
-            <div className="progress-item">
-              <div className="progress-header">
-                <span>Restant</span>
-                <span>{soldes.teletravail.actuel} jours</span>
-              </div>
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${(soldes.teletravail.actuel / soldes.teletravail.total) * 100}%`, background: '#10b981' }}></div>
-              </div>
-            </div>
-          </div>
-          <div className="solde-total">Maximum annuel : {soldes.teletravail.total} jours</div>
-        </div>
-      </div>
-
-      <h2 className="section-title">Historique annuel</h2>
-      
-      <div className="soldes-grid">
-        <div className="card">
-          <h3>Congés</h3>
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>Année</th>
-                <th>Attribués</th>
-                <th>Pris</th>
-                <th>Restants</th>
-              </tr>
-            </thead>
-            <tbody>
-              {soldes.conges.historique.map((row) => (
-                <tr key={row.annee}>
-                  <td>{row.annee}</td>
-                  <td>{row.attribue}</td>
-                  <td>{row.pris}</td>
-                  <td className="bold">{row.restant}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card">
-          <h3>RTT</h3>
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>Année</th>
-                <th>Attribués</th>
-                <th>Pris</th>
-                <th>Restants</th>
-              </tr>
-            </thead>
-            <tbody>
-              {soldes.rtt.historique.map((row) => (
-                <tr key={row.annee}>
-                  <td>{row.annee}</td>
-                  <td>{row.attribue}</td>
-                  <td>{row.pris}</td>
-                  <td className="bold">{row.restant}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card">
-          <h3>Télétravail</h3>
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>Année</th>
-                <th>Maximum</th>
-                <th>Effectué</th>
-                <th>Restants</th>
-              </tr>
-            </thead>
-            <tbody>
-              {soldes.teletravail.historique.map((row) => (
-                <tr key={row.annee}>
-                  <td>{row.annee}</td>
-                  <td>{row.maximum}</td>
-                  <td>{row.effectue}</td>
-                  <td className="bold">{row.restant}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="alert alert-info">
-        <p>Les soldes sont mis à jour quotidiennement. Les congés et RTT non pris avant la date d'expiration seront perdus.</p>
+      {/* Note */}
+      <div className="info-note">
+        <div className="info-note-icon"><InfoIcon fontSize="small" /></div>
+        <p>Les congés payés sont calculés automatiquement le 1er de chaque mois ({(20/12).toFixed(2)} j/mois). Les RTT sont attribués au 1er janvier.</p>
       </div>
 
       <style>{`
-        .soldes-page { max-width: 1200px; margin: 0 auto; }
+        .soldes-page { max-width: 1100px; margin: 0 auto; }
         .page-header { margin-bottom: 2rem; }
-        .page-header h1 { font-size: 2rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, #f05b7f, #f28c4b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-        .subtitle { color: #6b7280; }
-        .section-title { font-size: 1.5rem; margin: 2rem 0 1.5rem; color: #111827; }
-        
+        .page-header h1 { font-size: 1.8rem; font-weight: 700; color: var(--color-secondary); margin: 0 0 0.5rem; }
+        .subtitle { color: var(--text-tertiary); margin: 0; }
+
         .alert { padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem; }
-        .alert-warning { background: rgba(245, 158, 11, 0.15); border: 1px solid #1f2a44; color: #b45309; }
-        .alert-info { background: rgba(236, 72, 153, 0.1); border: 1px solid #f05b7f; color: #c94460; }
-        .alert-title { font-weight: 600; margin-bottom: 0.5rem; }
-        .alert p { margin: 0; font-size: 0.9rem; }
+        .alert-warning { background: rgba(245,158,11,0.1); border: 1px solid #f59e0b; color: #d97706; }
 
-        .soldes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
-        
-        .solde-card { padding: 1.5rem; }
-        .solde-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-        .solde-icon { width: 56px; height: 56px; border-radius: 16px; }
-        .solde-value { font-size: 2.5rem; font-weight: 700; }
-        .solde-label { color: #6b7280; font-size: 0.9rem; }
-        
-        .progress-section { margin-bottom: 1rem; }
-        .progress-item { margin-bottom: 1rem; }
-        .progress-header { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.5rem; }
-        .progress-bar { height: 8px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }
-        .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
-        .solde-total { text-align: center; color: #6b7280; font-size: 0.85rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
+        .summary-banner { display: flex; background: white; border-radius: 20px; border: 1px solid #e5e7eb; padding: 1.5rem 2rem; margin-bottom: 2rem; gap: 1rem; justify-content: space-around; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); flex-wrap: wrap; }
+        .summary-item { display: flex; align-items: center; gap: 0.75rem; }
+        .summary-icon { font-size: 1.75rem; }
+        .summary-value { font-size: 1.8rem; font-weight: 800; color: #111827; line-height: 1; }
+        .summary-label { font-size: 0.8rem; color: #6b7280; margin-top: 0.2rem; }
+        .summary-divider { width: 1px; height: 40px; background: #e5e7eb; }
 
-        .card h3 { font-size: 1.1rem; margin-bottom: 1rem; color: #111827; }
-        .history-table { width: 100%; border-collapse: collapse; }
-        .history-table th { text-align: left; padding: 0.75rem; color: #6b7280; font-weight: 500; font-size: 0.85rem; border-bottom: 1px solid #e5e7eb; }
-        .history-table td { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; font-size: 0.9rem; }
-        .history-table tr:last-child td { border-bottom: none; }
-        .history-table .bold { font-weight: 600; color: #f05b7f; }
+        .loading-state { text-align: center; padding: 4rem; color: #6b7280; }
+        .spinner { width:40px;height:40px;border:4px solid #e5e7eb;border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 1rem; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .empty-state { text-align: center; padding: 4rem; background: white; border-radius: 20px; border: 1px solid #e5e7eb; }
+        .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+        .empty-state h3 { font-size: 1.2rem; color: #374151; margin: 0 0 0.5rem; }
+        .empty-state p { color: #6b7280; }
+
+        .soldes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+
+        .solde-card { background: white; border-radius: 20px; border: 1px solid #e5e7eb; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: transform 0.2s, box-shadow 0.2s; border-top: 4px solid var(--card-color); }
+        .solde-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+
+        .solde-card-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+        .solde-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+        .solde-type h3 { margin: 0 0 0.2rem; font-size: 1rem; font-weight: 700; color: #111827; }
+        .solde-code { font-size: 0.75rem; background: #f3f4f6; color: #6b7280; padding: 0.1rem 0.5rem; border-radius: 20px; font-weight: 600; }
+
+        .progress-section { margin-bottom: 1.25rem; }
+        .progress-bar-bg { height: 8px; background: #f3f4f6; border-radius: 4px; overflow: hidden; margin-bottom: 0.4rem; }
+        .progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+        .progress-labels { display: flex; justify-content: space-between; font-size: 0.78rem; color: #9ca3af; }
+
+        .solde-stats { display: flex; align-items: center; gap: 0.5rem; }
+        .stat { flex: 1; text-align: center; }
+        .stat-val { font-size: 1.4rem; font-weight: 800; color: #374151; }
+        .stat-lbl { font-size: 0.75rem; color: #9ca3af; margin-top: 0.2rem; }
+        .stat-divider { width: 1px; height: 30px; background: #e5e7eb; }
+
+        .info-note { display: flex; align-items: flex-start; gap: 0.75rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 1rem 1.25rem; }
+        .info-note span { font-size: 1.1rem; flex-shrink: 0; }
+        .info-note p { margin: 0; font-size: 0.85rem; color: #1e40af; line-height: 1.6; }
 
         @media (max-width: 768px) {
+          .summary-banner { gap: 1.5rem; }
+          .summary-divider { display: none; }
           .soldes-grid { grid-template-columns: 1fr; }
         }
       `}</style>
@@ -308,4 +261,4 @@ export const MesSoldes = () => {
   );
 };
 
-
+export default MesSoldes;

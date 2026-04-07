@@ -1,4 +1,11 @@
 import React, { useState } from 'react';
+import { 
+  CheckCircle as CheckCircleIcon, 
+  VpnKey as VpnKeyIcon, 
+  Home as HomeIcon, 
+  LocationOn as LocationOnIcon,
+  Person as PersonIcon 
+} from '@mui/icons-material';
 
 export const MonProfil = () => {
   const [editMode, setEditMode] = useState(false);
@@ -16,10 +23,10 @@ export const MonProfil = () => {
   });
 
   const activiteRecente = [
-    { action: 'Demande de congé validée', date: '15/03/2024', icon: '✓' },
-    { action: 'Mot de passe modifié', date: '10/03/2024', icon: '🔑' },
-    { action: 'Demande de télétravail', date: '05/03/2024', icon: '🏠' },
-    { action: 'Connexion depuis Paris', date: '01/03/2024', icon: '📍' },
+    { action: 'Demande de congé validée', date: '15/03/2024', icon: <CheckCircleIcon sx={{ fontSize: 18, color: 'var(--color-success)' }} /> },
+    { action: 'Mot de passe modifié', date: '10/03/2024', icon: <VpnKeyIcon sx={{ fontSize: 18, color: 'var(--color-primary)' }} /> },
+    { action: 'Demande de télétravail', date: '05/03/2024', icon: <HomeIcon sx={{ fontSize: 18, color: 'var(--color-info)' }} /> },
+    { action: 'Connexion depuis Paris', date: '01/03/2024', icon: <LocationOnIcon sx={{ fontSize: 18, color: 'var(--color-secondary)' }} /> },
   ];
 
   const handleSave = () => {
@@ -28,10 +35,13 @@ export const MonProfil = () => {
 
   return (
     <div className="profile-page">
-      <div className="page-header">
-        <h1>Mon profil</h1>
+      <header className="page-header">
+        <div className="flex items-center gap-3">
+          <PersonIcon sx={{ color: 'var(--color-primary)', fontSize: 32 }} />
+          <h1>Mon profil</h1>
+        </div>
         <p className="subtitle">Gérez vos informations personnelles et vos préférences</p>
-      </div>
+      </header>
 
       <div className="profile-grid">
         {/* Left Column - Profile Card */}
@@ -166,11 +176,11 @@ export const MonProfil = () => {
           </div>
 
           <div className="card">
-            <h3>Securite</h3>
+            <h3>Sécurité</h3>
             <div className="info-alert">
-              Derniere modification du mot de passe : 10/03/2024
+              Dernière modification du mot de passe : 10/03/2024
             </div>
-            <button className="btn-outline" onClick={() => setOpenPassword(true)}>
+            <button className="btn-secondary" onClick={() => setOpenPassword(true)}>
               Changer mon mot de passe
             </button>
           </div>

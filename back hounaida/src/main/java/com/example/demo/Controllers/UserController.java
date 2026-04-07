@@ -70,34 +70,32 @@ public class UserController {
             Authentification auth = new Authentification();
             auth.setProvider("local");
             auth.setProviderId(createdUser.getEmail());
-            auth.setUser(createdUser);
-            authentificationRepository.save(auth);
+            // Important: we must save auth first, then assign it to the user since User is the owner of the relation
+            auth = authentificationRepository.save(auth);
+            
+            createdUser.setAuthentification(auth);
+            createdUser = userService.updateUser(createdUser.getId(), createdUser);
             
             // If role is specified, assign it
             String roleName = (String) payload.get("role");
             if (roleName != null && !roleName.isBlank()) {
-                // Update user role
-                Optional<Authentification> authOpt = authentificationRepository.findByUserId(createdUser.getId());
-                if (authOpt.isPresent()) {
-                    Authentification existingAuth = authOpt.get();
-                    if (existingAuth.getRoles() == null) {
-                        existingAuth.setRoles(new ArrayList<>());
-                    }
-                    
-                    Role roleEntity = roleRepository.findByNom(roleName)
-                            .orElseGet(() -> {
-                                Role newRole = new Role();
-                                newRole.setNom(roleName);
-                                newRole.setDescription("Auto-created role");
-                                return roleRepository.save(newRole);
-                            });
-                    
-                    existingAuth.getRoles().add(roleEntity);
-                    authentificationService.saveAuthentification(existingAuth);
-                    
-                    createdUser.setRole(roleEntity);
-                    userService.updateUser(createdUser.getId(), createdUser);
+                if (auth.getRoles() == null) {
+                    auth.setRoles(new ArrayList<>());
                 }
+                
+                Role roleEntity = roleRepository.findByNom(roleName)
+                        .orElseGet(() -> {
+                            Role newRole = new Role();
+                            newRole.setNom(roleName);
+                            newRole.setDescription("Auto-created role");
+                            return roleRepository.save(newRole);
+                        });
+                
+                auth.getRoles().add(roleEntity);
+                authentificationService.saveAuthentification(auth);
+                
+                createdUser.setRole(roleEntity);
+                createdUser = userService.updateUser(createdUser.getId(), createdUser);
             }
             
             return ResponseEntity.status(HttpStatus.CREATED).body(toUserDetails(createdUser));

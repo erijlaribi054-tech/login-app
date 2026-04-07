@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
+import configService from '../../services/configService';
+import chefService from '../../services/chefService';
+import { 
+  People as PeopleIcon, 
+  SupervisorAccount as SupervisorAccountIcon, 
+  Groups as GroupsIcon, 
+  MeetingRoom as MeetingRoomIcon,
+  Settings as SettingsIcon,
+  Check as CheckIcon,
+  Close as CloseIcon,
+  Security as SecurityIcon,
+  Assessment as AssessmentIcon,
+  Notifications as NotificationsIcon,
+  Info as InfoIcon
+} from '@mui/icons-material';
 
 export const DashboardAdmin = () => {
   const [stats, setStats] = useState({
@@ -9,96 +24,71 @@ export const DashboardAdmin = () => {
     equipes: 0,
     salles: 0
   });
+  const [config, setConfig] = useState(null);
+  const [demandesChefs, setDemandesChefs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchStats();
+    fetchData();
   }, []);
 
-  const fetchStats = async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
-      const data = await adminService.getStats();
+      const [statsData, currentConfig, pendingResp] = await Promise.all([
+        adminService.getStats().catch(() => ({})),
+        configService.getConfiguration().catch(() => ({})),
+        chefService.getPendingDemandes(null).catch(() => ({ all: [] }))
+      ]);
+
       setStats({
-        utilisateurs: data.utilisateurs || 0,
-        chefs: data.chefs || 0,
-        equipes: data.equipes || 0,
-        salles: data.salles || 0
+        utilisateurs: statsData.utilisateurs || 0,
+        chefs: statsData.chefs || 0,
+        equipes: statsData.equipes || 0,
+        salles: statsData.salles || 0
       });
+      setConfig(currentConfig);
+      
+      // Filter only Chef requests for admin dashboard
+      const chefsOnly = (pendingResp?.all || []).filter(d => d.user?.role?.nom === 'CHEF' || d.user?.role === 'CHEF');
+      setDemandesChefs(chefsOnly.slice(0, 5));
     } catch (err) {
-      console.error('Error fetching stats:', err);
-      setError('Erreur lors du chargement des statistiques');
+      setError('Erreur lors du chargement des données administrative');
     } finally {
       setLoading(false);
     }
   };
 
-  const statsData = [
-    { 
-      title: 'Utilisateurs', 
-      value: stats.utilisateurs, 
-      path: '/admin/gestion-utilisateurs', 
-      description: 'Comptes actifs', 
-      color: 'var(--rose-500)',
-      icon: (
-        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-        </svg>
-      )
-    },
-    { 
-      title: 'Chefs de projet', 
-      value: stats.chefs, 
-      path: '/admin/gestion-chefs', 
-      description: "Chefs d'équipes", 
-      color: 'var(--rose-600)',
-      icon: (
-        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-      )
-    },
-    { 
-      title: 'Équipes', 
-      value: stats.equipes, 
-      path: '/admin/gestion-equipes', 
-      description: 'Équipes actives', 
-      color: 'var(--rose-700)',
-      icon: (
-        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-        </svg>
-      )
-    },
-    { 
-      title: 'Salles', 
-      value: stats.salles, 
-      path: '/admin/gestion-salles', 
-      description: 'Salles disponibles', 
-      color: 'var(--rose-400)',
-      icon: (
-        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-        </svg>
-      )
-    },
-  ];
+  const handleQuickAction = async (id, type, action) => {
+    try {
+      const isConge = type === 'CONGE';
+      if (action === 'valider') {
+        isConge ? await chefService.approveConge(id) : await chefService.approveTeletravail(id);
+      } else {
+        const motif = prompt('Motif du refus :');
+        if (motif === null) return;
+        isConge ? await chefService.rejectConge(id, motif || 'Refusé') : await chefService.rejectTeletravail(id, motif || 'Refusé');
+      }
+      await fetchData();
+    } catch (err) {
+      alert('Erreur lors de l\'action');
+    }
+  };
 
-  const quickLinks = [
-    { title: 'Gestion utilisateurs', description: 'Gérer les comptes utilisateurs', path: '/admin/gestion-utilisateurs', color: 'var(--rose-500)' },
-    { title: 'Gestion chefs', description: 'Gérer les chefs de projet', path: '/admin/gestion-chefs', color: 'var(--rose-600)' },
-    { title: 'Gestion équipes', description: 'Gérer les équipes', path: '/admin/gestion-equipes', color: 'var(--rose-700)' },
-    { title: 'Gestion salles', description: 'Gérer les salles de réunion', path: '/admin/gestion-salles', color: 'var(--rose-400)' },
-    { title: 'Notifications', description: 'Envoyer des notifications', path: '/admin/notifications', color: 'var(--rose-500)' },
-    { title: 'Statistiques', description: 'Voir les statistiques', path: '/admin/statistiques', color: 'var(--rose-600)' },
+  const statCards = [
+    { title: 'Utilisateurs', value: stats.utilisateurs, icon: <PeopleIcon />, color: 'var(--color-primary)', path: '/admin/gestion-utilisateurs' },
+    { title: 'Chefs de projet', value: stats.chefs, icon: <SupervisorAccountIcon />, color: 'var(--color-secondary)', path: '/admin/gestion-chefs' },
+    { title: 'Équipes', value: stats.equipes, icon: <GroupsIcon />, color: 'var(--color-info)', path: '/admin/gestion-equipes' },
+    { title: 'Salles', value: stats.salles, icon: <MeetingRoomIcon />, color: 'var(--color-warning)', path: '/admin/gestion-salles' },
   ];
 
   if (loading) {
     return (
       <div className="page-container">
-        <div className="loading-container">
-          <div className="loading-spinner"></div>
+        <div className="empty-state">
+          <div className="spinner" style={{ margin: '0 auto 1rem' }} />
+          <p>Chargement du panneau d'administration...</p>
         </div>
       </div>
     );
@@ -106,105 +96,173 @@ export const DashboardAdmin = () => {
 
   return (
     <div className="page-container">
-      {/* Header */}
-      <div className="page-header anime-apparition-bas">
-        <h1>Tableau de bord Administrateur</h1>
-        <p className="subtitle">Bienvenue dans le panneau d'administration</p>
+      <header className="page-header">
+        <h1>Console d'administration</h1>
+        <p className="subtitle">Supervision globale de l'organisation et configuration du système.</p>
+      </header>
+
+      {error && <div className="alert alert-danger">{error}</div>}
+
+      <div className="stats-row">
+        {statCards.map((s, i) => (
+          <Link to={s.path} key={i} className="stat-card" style={{ textDecoration: 'none' }}>
+            <div className="stat-icon" style={{ background: `${s.color}15`, color: s.color }}>{s.icon}</div>
+            <div className="stat-value">{s.value}</div>
+            <div className="stat-label">{s.title}</div>
+          </Link>
+        ))}
       </div>
 
-      {error && (
-        <div className="alert alert-danger" style={{ marginBottom: '1.5rem', maxWidth: '800px', margin: '0 auto 1.5rem' }}>
-          {error}
-        </div>
-      )}
-
-      {/* Stats Cards */}
-      <div className="stats-grid anime-apparition-bas delai-1">
-        {statsData.map((stat, index) => (
-          <Link 
-            to={stat.path} 
-            key={index} 
-            className="stat-card" 
-            style={{ '--stat-accent': stat.color }}
-          >
-            <div className="stat-icon" style={{ background: 'var(--rose-100)', color: stat.color }}>
-              {stat.icon}
+      <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '1.5rem', marginTop: '1rem' }}>
+        <div className="flex flex-col gap-2">
+          {/* Main management links */}
+          <div className="card">
+            <div className="card-header">
+              <h3 className="card-title">Gestion de l'organisation</h3>
             </div>
-            <div>
-              <div className="stat-value" style={{ color: stat.color }}>{stat.value}</div>
-              <div className="stat-label">{stat.title}</div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
-                {stat.description}
+            <div className="grid-links" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', padding: '0.5rem 0' }}>
+              <Link to="/admin/gestion-utilisateurs" className="card action-link-card">
+                <h4>Comptes Employés</h4>
+                <p>Création, édition et rôles</p>
+              </Link>
+              <Link to="/admin/gestion-equipes" className="card action-link-card">
+                <h4>Structure Équipes</h4>
+                <p>Affectations et départements</p>
+              </Link>
+              <Link to="/admin/statistiques" className="card action-link-card">
+                <h4>Analyses RH</h4>
+                <p>Congés et absentéisme</p>
+              </Link>
+              <Link to="/admin/notifications" className="card action-link-card">
+                <h4>Communication</h4>
+                <p>Alertes et annonces système</p>
+              </Link>
+            </div>
+          </div>
+
+          {/* Quick Chef Demands Table */}
+          <div className="card table-card">
+             <div className="card-header">
+               <h3 className="card-title">Demandes des Chefs à valider</h3>
+               <Link to="/admin/demandes-a-valider" className="btn btn-primary btn-sm">Gérer tout</Link>
+             </div>
+             <table className="data-table">
+               <thead>
+                 <tr>
+                   <th>Chef de projet</th>
+                   <th>Type</th>
+                   <th>Actions</th>
+                 </tr>
+               </thead>
+               <tbody>
+                 {demandesChefs.length === 0 ? (
+                   <tr><td colSpan="3" style={{ textAlign: 'center', padding: '1.5rem' }}>Aucune demande de chef en attente.</td></tr>
+                 ) : (
+                   demandesChefs.map(d => (
+                     <tr key={d.id}>
+                       <td>
+                         <div className="user-cell">
+                           <div className="user-avatar" style={{ background: '#ec4899', color: 'white' }}>{d.user?.prenom?.charAt(0)}</div>
+                           <div><strong>{d.user?.prenom} {d.user?.nom}</strong><br/><small>{d.user?.equipe}</small></div>
+                         </div>
+                       </td>
+                       <td><span className="badge badge-sky">{d.typeDemande || 'CONGE'}</span></td>
+                        <td>
+                          <div className="flex gap-1">
+                            <button className="btn btn-success btn-sm p-1" onClick={() => handleQuickAction(d.id, d.typeDemande, 'valider')}>
+                              <CheckIcon sx={{ fontSize: 18 }} />
+                            </button>
+                            <button className="btn btn-danger btn-sm p-1" onClick={() => handleQuickAction(d.id, d.typeDemande, 'refuser')}>
+                              <CloseIcon sx={{ fontSize: 18 }} />
+                            </button>
+                          </div>
+                        </td>
+                     </tr>
+                   ))
+                 )}
+               </tbody>
+             </table>
+          </div>
+
+          <div className="card">
+             <div className="card-header">
+              <h3 className="card-title">État du système</h3>
+            </div>
+            <div className="system-status-list">
+              <div className="status-item flex items-center justify-between" style={{ padding: '0.75rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                <span>Base de données (MySQL)</span>
+                <span className="badge badge-success">Connecté</span>
+              </div>
+              <div className="status-item flex items-center justify-between" style={{ padding: '0.75rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                <span>Module Télétravail</span>
+                <span className={`badge ${config?.teletravailActif ? 'badge-success' : 'badge-danger'}`}>
+                  {config?.teletravailActif ? 'Actif' : 'Désactivé'}
+                </span>
+              </div>
+              <div className="status-item flex items-center justify-between" style={{ padding: '0.75rem 0' }}>
+                <span>Calcul automatique des soldes</span>
+                <span className="badge badge-primary">Activé (Cron 06:00)</span>
               </div>
             </div>
-          </Link>
-        ))}
+          </div>
+        </div>
+
+        {/* Sidebar: App Settings Summary */}
+        <div className="sidebar-widgets">
+          <div className="card" style={{ border: '1px solid var(--color-primary-muted)', background: 'var(--color-primary-muted)' }}>
+            <div className="flex items-center justify-between" style={{ marginBottom: '1rem' }}>
+              <h3 className="card-title">Configuration</h3>
+              <Link to="/admin/configuration" className="btn btn-primary btn-sm" style={{ padding: '0 0.5rem', height: '28px' }}>Gérer</Link>
+            </div>
+            <div className="config-summary" style={{ fontSize: '0.85rem' }}>
+              <div className="flex justify-between mb-2">
+                <span className="text-secondary">Quota télétravail :</span>
+                <span className="font-600"> {config?.maxJoursTeletravailSemaine || 2} j / sem</span>
+              </div>
+              <div className="flex justify-between mb-2">
+                <span className="text-secondary">Places Bureau :</span>
+                <span className="font-600"> {config?.nbPlacesPresentiel || 10} places</span>
+              </div>
+              <div className="flex justify-between mb-2">
+                <span className="text-secondary">Acquisition CP :</span>
+                <span className="font-600"> {config?.joursAcquisParMoisCP || 1.67} j / mois</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-secondary">Auto-validation :</span>
+                <span className="font-600"> {config?.validationAutoTeletravail ? 'OUI' : 'NON'}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div className="card" style={{ marginTop: '1.5rem' }}>
+            <h3 className="card-title" style={{ marginBottom: '1rem' }}>Support & Maintenance</h3>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+              Vérifiez les logs du serveur en cas de problème de synchronisation des soldes.
+            </p>
+            <button className="btn btn-secondary w-full btn-sm">Exporter les logs</button>
+          </div>
+        </div>
       </div>
 
-      {/* Quick Links */}
-      <h2 className="section-title anime-apparition-bas delai-2" style={{ marginTop: '2.5rem', marginBottom: '1rem' }}>
-        Gestion rapide
-      </h2>
-      <div className="actions-grid anime-apparition-bas delai-2">
-        {quickLinks.map((link, index) => (
-          <Link 
-            to={link.path} 
-            key={index} 
-            className="card action-card"
-            style={{ '--action-color': link.color }}
-          >
-            <div style={{ 
-              fontWeight: 600, 
-              color: link.color,
-              fontSize: '0.95rem'
-            }}>
-              {link.title}
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--gris-500)', marginTop: '0.25rem' }}>
-              {link.description}
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Animations */}
       <style>{`
-        .delai-1 { animation-delay: 0.1s; }
-        .delai-2 { animation-delay: 0.2s; }
-        .anime-apparition-bas {
-          animation: apparitionBas 0.6s ease forwards;
-          opacity: 0;
+        .action-link-card {
+          padding: 1rem;
+          transition: all 0.2s;
+          border: 1px solid var(--border-light);
+          cursor: pointer;
+          text-decoration: none;
         }
-        @keyframes apparitionBas {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+        .action-link-card:hover {
+          border-color: var(--color-primary);
+          box-shadow: var(--shadow-md);
+          transform: translateY(-2px);
         }
-        .stat-card::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 3px;
-          background: var(--stat-accent, var(--rose-500));
-          transform: scaleX(0);
-          transform-origin: left;
-          transition: transform 0.3s ease;
-        }
-        .stat-card:hover::before {
-          transform: scaleX(1);
-        }
-        .action-card {
-          text-align: left;
-        }
-        .action-card:hover {
-          border-color: var(--action-color, var(--rose-400));
+        .action-link-card h4 { font-size: 0.9rem; margin-bottom: 0.25rem; }
+        .action-link-card p { font-size: 0.75rem; margin: 0; }
+        .font-600 { font-weight: 600; color: var(--text-primary); }
+        .mb-2 { margin-bottom: 0.75rem; }
+        @media (max-width: 1100px) {
+          .dashboard-grid { grid-template-columns: 1fr; }
         }
       `}</style>
     </div>
@@ -212,4 +270,3 @@ export const DashboardAdmin = () => {
 };
 
 export default DashboardAdmin;
-

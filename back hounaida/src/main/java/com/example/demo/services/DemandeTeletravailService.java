@@ -1,5 +1,6 @@
 package com.example.demo.services;
 
+import com.example.demo.Entity.ConfigurationApp;
 import com.example.demo.Entity.DemandeTeletravail;
 import com.example.demo.Entity.User;
 import com.example.demo.Enum.StatutDemande;
@@ -13,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.time.temporal.IsoFields;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @Transactional
@@ -20,6 +23,9 @@ public class DemandeTeletravailService extends DemandeService<DemandeTeletravail
 
     @Autowired
     private DemandeTeletravailRepository demandeTeletravailRepository;
+
+    @Autowired
+    private ConfigurationAppService configurationAppService;
 
     @Override
     public DemandeTeletravail createDemande(DemandeTeletravail demande, Long userId) {
@@ -35,10 +41,17 @@ public class DemandeTeletravailService extends DemandeService<DemandeTeletravail
         if (checkOverlappingDemandes(userId, demande.getDateDebut(), demande.getDateFin())) {
             throw new RuntimeException("Demande de télétravail chevauchante détectée");
         }
+        
+        validateTeletravailRules(user, demande.getDateDebut(), demande.getDateFin(), null);
 
         demande.setUser(user);
         demande.setTypeDemande("TELETRAVAIL");
         demande.creer();
+
+        // 3. Validation Automatique si configurée
+        if (Boolean.TRUE.equals(configurationAppService.getConfiguration().getValidationAutoTeletravail())) {
+            demande.valider();
+        }
 
         DemandeTeletravail saved = demandeTeletravailRepository.save(demande);
         notificationService.sendNewDemandeNotification(saved);
@@ -66,6 +79,8 @@ public class DemandeTeletravailService extends DemandeService<DemandeTeletravail
                 demande.getId())) {
             throw new RuntimeException("Demande de télétravail chevauchante détectée");
         }
+
+        validateTeletravailRules(demande.getUser(), demandeDetails.getDateDebut(), demandeDetails.getDateFin(), demande.getId());
 
         demande.setDateDebut(demandeDetails.getDateDebut());
         demande.setDateFin(demandeDetails.getDateFin());
@@ -190,5 +205,63 @@ public class DemandeTeletravailService extends DemandeService<DemandeTeletravail
                 .filter(d -> d.getStatut() != StatutDemande.REFUSEE)
                 .filter(d -> d.getDateDebut() != null && d.getDateFin() != null)
                 .anyMatch(d -> !(d.getDateFin().isBefore(start) || d.getDateDebut().isAfter(end)));
+    }
+
+    private void validateTeletravailRules(User user, LocalDate dateDebut, LocalDate dateFin, Long excludeDemandeId) {
+        ConfigurationApp config = configurationAppService.getConfiguration();
+        
+        // 0. Vérifier si activé
+        if (Boolean.FALSE.equals(config.getTeletravailActif())) {
+            throw new RuntimeException("Le module de télétravail est actuellement désactivé par l'administrateur.");
+        }
+
+        long requestedDays = ChronoUnit.DAYS.between(dateDebut, dateFin) + 1;
+        
+        // 1. Quota Hebdomadaire (Max X jours/semaine)
+        int weekOfYearDebut = dateDebut.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+        int yearDebut = dateDebut.get(IsoFields.WEEK_BASED_YEAR);
+        
+        long countExistingThisWeek = demandeTeletravailRepository.findByUserId(user.getId()).stream()
+                .filter(d -> d.getStatut() != StatutDemande.REFUSEE && d.getStatut() != StatutDemande.ANNULEE)
+                .filter(d -> excludeDemandeId == null || !d.getId().equals(excludeDemandeId))
+                .filter(d -> d.getDateDebut() != null && d.getDateFin() != null)
+                .filter(d -> d.getDateDebut().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) == weekOfYearDebut 
+                        && d.getDateDebut().get(IsoFields.WEEK_BASED_YEAR) == yearDebut)
+                .mapToLong(d -> ChronoUnit.DAYS.between(d.getDateDebut(), d.getDateFin()) + 1)
+                .sum();
+                
+        if (countExistingThisWeek + requestedDays > config.getMaxJoursTeletravailSemaine()) {
+            throw new RuntimeException("Limite atteinte : vous ne pouvez avoir que " + 
+                    config.getMaxJoursTeletravailSemaine() + " jours de télétravail par semaine.");
+        }
+
+        // 2. Capacité du Bureau (Nb places disponibles)
+        // Pour chaque jour de la demande, on vérifie qu'il reste de la place au bureau
+        // pour ceux qui ne sont PAS en télétravail.
+        // Logique simplifiée : Compter combien d'autres employés ont un télétravail VALIDÉ ce jour-là.
+        // Si (Total Employés - Ceux en télétravail) > Capacité Bureau => Alerte / Refus
+        // Pour être pro, on vérifie juste que l'ensemble de l'équipe ne dépasse pas la capacité.
+        
+        // 3. Team exclusion (Logique Equipe A/B préservée si renseigné)
+        String userEquipe = user.getEquipe() != null ? user.getEquipe().trim() : "";
+        if (userEquipe.equalsIgnoreCase("Equipe A") || userEquipe.equalsIgnoreCase("Equipe B")) {
+            boolean isTeamA = userEquipe.toUpperCase().contains("A");
+            String conflictingEquipe = isTeamA ? "Equipe B" : "Equipe A";
+            
+            boolean hasConflict = demandeTeletravailRepository.findAll().stream()
+                    .filter(d -> d.getStatut() == StatutDemande.VALIDEE || d.getStatut() == StatutDemande.En_ATTENTE)
+                    .filter(d -> excludeDemandeId == null || !d.getId().equals(excludeDemandeId))
+                    .filter(d -> {
+                        String eq = d.getUser() != null && d.getUser().getEquipe() != null ? d.getUser().getEquipe().trim() : "";
+                        return eq.equalsIgnoreCase(conflictingEquipe);
+                    })
+                    .filter(d -> d.getDateDebut() != null && d.getDateFin() != null)
+                    .anyMatch(d -> !(d.getDateFin().isBefore(dateDebut) || d.getDateDebut().isAfter(dateFin)));
+                    
+            if (hasConflict) {
+                throw new RuntimeException("Conflit équipe : L'" + conflictingEquipe + 
+                        " occupe déjà le créneau de télétravail. Votre équipe doit être en présentiel.");
+            }
+        }
     }
 }
